@@ -118,15 +118,74 @@ final class Credits: NSObject, WKScriptMessageHandler {
     }
 }
 
-private let slideApps = ["com.apple.iWork.Keynote", "com.apple.iWork.Pages", "com.microsoft.Powerpoint"]
+private let slideApps = ["keynote", "pages", "powerpoint"]
+/// 버전마다 앱 이름표(com.apple.iWork.Keynote, com.apple.Keynote…)가 달라서 이름이 들어 있는지만 봐요.
+private func isSlideApp(_ id: String) -> Bool { slideApps.contains { id.lowercased().contains($0) } }
 func slideshowRunning() -> Bool {
-    guard let app = NSWorkspace.shared.frontmostApplication, let id = app.bundleIdentifier, slideApps.contains(id),
+    guard let app = NSWorkspace.shared.frontmostApplication, let id = app.bundleIdentifier, isSlideApp(id),
           let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return false }
     // 슬라이드쇼 = 보통 창보다 높은 층에서 화면 하나를 통째로 덮은 창
     return list.contains { w in
         guard (w[kCGWindowOwnerPID as String] as? Int32) == app.processIdentifier, (w[kCGWindowLayer as String] as? Int ?? 0) > 0,
               let d = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: d as CFDictionary) else { return false }
-        return NSScreen.screens.contains { $0.frame.width == r.width && $0.frame.height == r.height }
+        // 노치·외부 화면에서는 크기가 조금 다를 수 있어서, 화면 대부분을 덮으면 슬라이드쇼로 봐요.
+        return NSScreen.screens.contains { r.width >= $0.frame.width * 0.9 && r.height >= $0.frame.height * 0.75 }
+    }
+}
+
+/// 새 버전을 받아서 지금 앱 자리에 바꿔 넣고 다시 켜요.
+final class Updater {
+    private var process: Process?
+    private func tell(_ web: WKWebView?, _ text: String) {
+        web?.evaluateJavaScript("window.__updateState && window.__updateState('\(text)')")
+    }
+    func run(_ web: WKWebView?) {
+        guard process == nil else { return }
+        let dest = Bundle.main.bundlePath, fm = FileManager.default
+        // 쓸 수 없는 곳(DMG 안, 격리된 위치 등)에서 켰으면 내려받는 페이지를 열어요.
+        guard !dest.contains("/AppTranslocation/"), fm.isWritableFile(atPath: dest),
+              fm.isWritableFile(atPath: (dest as NSString).deletingLastPathComponent) else {
+            NSWorkspace.shared.open(URL(string: "https://github.com/kimkh0118/timer/releases/latest")!)
+            return tell(web, "내려받는 페이지를 열었어요")
+        }
+        let tmp = NSTemporaryDirectory() + "timer-update-" + UUID().uuidString
+        let get = """
+        set -e
+        mkdir -p "$0"
+        curl -fsSL --max-time 180 https://github.com/kimkh0118/timer/releases/latest/download/Timer.zip -o "$0/Timer.zip"
+        ditto -x -k "$0/Timer.zip" "$0/out"
+        NEW="$0/out/타이머.app"
+        codesign --verify --deep "$NEW"
+        [ "$(defaults read "$NEW/Contents/Info" CFBundleIdentifier)" = "local.kkh.timer" ]
+        xattr -dr com.apple.quarantine "$NEW" 2>/dev/null || true
+        """
+        let p = shell(get, [tmp])
+        p.terminationHandler = { [weak self, weak web] done in
+            DispatchQueue.main.async {
+                self?.process = nil
+                guard done.terminationStatus == 0 else {
+                    try? fm.removeItem(atPath: tmp)
+                    self?.tell(web, "업데이트하지 못했어요. 인터넷을 확인해 주세요"); return
+                }
+                // 앱이 꺼진 뒤 바꿔 넣고 다시 켜요. 실패하면 예전 앱을 되돌려요.
+                let swap = """
+                while kill -0 "$2" 2>/dev/null; do sleep 0.2; done
+                mv "$1" "$0/old.app" || exit 1
+                if ditto "$0/out/타이머.app" "$1"; then :; else rm -rf "$1"; mv "$0/old.app" "$1"; fi
+                open "$1"
+                rm -rf "$0"
+                """
+                let s = self?.shell(swap, [tmp, dest, String(ProcessInfo.processInfo.processIdentifier)])
+                do { try s?.run(); NSApp.terminate(nil) } catch { self?.tell(web, "업데이트하지 못했어요") }
+            }
+        }
+        do { try p.run(); process = p } catch { tell(web, "업데이트하지 못했어요") }
+    }
+    private func shell(_ script: String, _ args: [String]) -> Process {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/bash")
+        p.arguments = ["-c", script] + args
+        return p
     }
 }
 
@@ -143,6 +202,7 @@ final class Bridge: NSObject, WKScriptMessageHandler {
     /// 시간 직접 입력 중(키보드가 필요함)
     var wantsKey = false
     let credits = Credits()
+    let updater = Updater()
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let b = message.body as? [String: Any], let type = b["type"] as? String else { return }
@@ -187,6 +247,8 @@ final class Bridge: NSObject, WKScriptMessageHandler {
             sound?.volume = Float(max(0, min(1, b["vol"] as? Double ?? 0)))
         case "stopSound":
             sound?.stop(); sound = nil
+        case "update":
+            updater.run(web)
         case "alarmOff":
             stopBounce()
         case "finish":
@@ -420,7 +482,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var slideWatch: Timer?
     private func watchSlides(_ app: NSRunningApplication?) {
         slideWatch?.invalidate(); slideWatch = nil
-        if let id = app?.bundleIdentifier, slideApps.contains(id) {
+        if let id = app?.bundleIdentifier, isSlideApp(id) {
             let t = Timer(timeInterval: 0.7, repeats: true) { [weak self] _ in self?.updateSlideKeys() }
             t.tolerance = 0.2
             RunLoop.main.add(t, forMode: .common)

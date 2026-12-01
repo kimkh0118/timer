@@ -1,6 +1,6 @@
 // 타이머 — 윈도우판
 // 화면은 맥판과 같은 index.html을 쓰고, 맥에서 Swift가 하던 일(창 고정·작게 보기·알람·포커스)을 여기서 해요.
-const { app, BrowserWindow, ipcMain, screen, powerSaveBlocker, Tray, Menu, nativeImage } = require("electron");
+const { app, shell, BrowserWindow, ipcMain, screen, powerSaveBlocker, Tray, Menu, nativeImage } = require("electron");
 const path = require("path"), fs = require("fs");
 
 const WEB = path.join(__dirname, "web");
@@ -149,6 +149,10 @@ ipcMain.on("tm", (_e, b) => {
       if (win.isMinimized()) win.restore();
       if (!win.isVisible()) win.showInactive();
       win.flashFrame(true);
+      break;
+    case "update":   // 새 설치 파일을 내려받게 해요(실행하면 덮어써서 업데이트돼요)
+      shell.openExternal("https://github.com/kimkh0118/timer/releases/latest/download/Timer-Setup.exe");
+      js("window.__updateState && window.__updateState('받은 Timer-Setup.exe를 실행하세요')");
       break;
     case "credits": showCredits(b.vol ?? 0.6); break;
     // play / volume / stopSound: 맥 기본 소리 전용이라 윈도우에서는 쓰지 않아요 (목록에서도 숨겨요)

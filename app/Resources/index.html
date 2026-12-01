@@ -72,6 +72,10 @@
   .ver { align-self:stretch; margin-top:6px; padding:7px 0; border-radius:8px; background:rgba(255,255,255,.06) !important; color:rgba(245,245,247,.5); font-size:12px; letter-spacing:.08em; }
   .ver:hover { color:#f5f5f7; background:rgba(255,255,255,.12) !important; }
 
+  /* 새 버전 알림 */
+  .update { position:fixed; left:50%; bottom:10px; transform:translateX(-50%); padding:5px 14px; border-radius:999px; background:var(--accent); color:#fff; font-size:12px; font-weight:600; white-space:nowrap; z-index:4; }
+  .update[hidden], body.compact .update { display:none; }
+
   /* 간소화 창 */
   .mini { display:none; height:100%; align-items:center; justify-content:space-between; padding:14px 16px 0; gap:10px; }
   .mini .time { font-size:44px; min-width:0; text-align:left; }
@@ -132,6 +136,8 @@
   </div>
 </main>
 
+<button class="update" id="update" hidden></button>
+
 <div class="mini">
   <div class="time" id="miniTime">05:00</div>
   <div class="mini-btns">
@@ -164,6 +170,7 @@ if (!saved.figmaAudioV1) { S.sound = "figjam"; S.figmaAudioV1 = true; }
 S.vol = Number.isFinite(Number(S.vol)) ? Math.max(0, Math.min(1, Number(S.vol))) : 0.8;
 const save = () => { try { localStorage.setItem("timer2", JSON.stringify(S)); } catch (e) {} };
 S.total = Math.max(1, Math.min(Math.round(Number(S.total)) || 300, MAX_SEC));
+let updating = false;
 let unit = "m";   // −/+ 단위: "m" 분, "s" 초
 let remaining = S.total * 1000, endAt = null, ticker = null, finished = false, lastTickSec = null, lastBadge;
 
@@ -425,6 +432,7 @@ function render() {
   $("#miniPlay").textContent = finished ? "■" : running() ? "❚❚" : "▶";
   const stepMs = unit === "s" ? 1000 : 60000;
   $("#minus").disabled = finished || (running() ? left <= stepMs : remaining <= stepMs);
+  if (newVer && !updating) showUpdate();
   const badge = running() ? txt.replace(/^0/, "") : (finished ? "!" : null);
   if (badge !== lastBadge) { lastBadge = badge; send("badge", { text: badge }); }
   return left;
@@ -437,7 +445,7 @@ function tick() {
   if (S.tick && sec <= 5 && sec !== lastTickSec) { lastTickSec = sec; playTick(sec); }
 }
 function start() {
-  if (running()) return;
+  if (running() || updating) return;   // 업데이트로 다시 켜지는 중엔 시작하지 않아요
   if (remaining <= 0) remaining = S.total * 1000;
   stopPreview(); finished = false; lastTickSec = null; audio();
   endAt = Date.now() + remaining;
@@ -790,6 +798,33 @@ document.addEventListener("keydown", e => {
   else if (e.key === "ArrowUp" || e.key === "+" || e.key === "=") adjust(1);
   else if (e.key === "ArrowDown" || e.key === "-") adjust(-1);
 });
+
+// ───── 업데이트: 켤 때(그리고 6시간마다) 새 버전이 있는지 보고, 있으면 아래에 버튼을 보여요 ─────
+let newVer = null;
+const isNewer = (a, b) => {
+  const x = a.split(".").map(Number), y = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+};
+function showUpdate(text) {
+  const b = $("#update");
+  b.textContent = text || `⬆ 새 버전 ${newVer} 업데이트`;
+  b.hidden = !newVer || running() || finished;   // 타이머가 도는 동안엔 방해하지 않아요
+}
+async function checkUpdate() {
+  try {
+    const r = await fetch("https://raw.githubusercontent.com/kimkh0118/timer/main/version.json?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" });
+    const v = (await r.json()).version;
+    if (/^\d+\.\d+\.\d+$/.test(v) && isNewer(v, window.__VERSION__)) { newVer = v; if (!updating) showUpdate(); }
+  } catch (e) {}   // 인터넷이 없으면 조용히 넘어가요
+}
+$("#update").onclick = () => {
+  if (updating || running()) return;
+  updating = true; showUpdate("업데이트 받는 중…"); send("update");
+};
+// 앱 쪽에서 실패했거나 브라우저로 넘겼을 때 불러요.
+window.__updateState = t => { updating = false; showUpdate(t); if (t) setTimeout(() => { if (!updating) showUpdate(); }, 6000); };
+if (window.__VERSION__) { checkUpdate(); setInterval(checkUpdate, 6 * 3600 * 1000); }
 
 // 발표 중에도 듣는 단축키(⌥S·R·M·+·−). 맥 쪽에서 불러요.
 window.__hotKey = n => {
