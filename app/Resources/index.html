@@ -36,7 +36,7 @@
   .time.done { color:var(--accent); animation:blink 1s steps(2) infinite; }
   @keyframes blink { 50% { opacity:.3; } }
   .bar { width:min(100%,300px); height:4px; border-radius:2px; background:var(--soft); overflow:hidden; }
-  .bar i { display:block; height:100%; width:100%; background:var(--accent); transition:width .3s linear; }
+  .bar i { display:block; height:100%; width:100%; background:var(--accent); transition:width .2s linear; }
   .ctrl { display:flex; gap:10px; }
   .ctrl button { height:44px; padding:0 22px; border-radius:999px; font-weight:600; }
   .play { background:var(--accent) !important; color:#fff; min-width:110px; }
@@ -52,8 +52,6 @@
   .sw input { width:100%; height:100%; opacity:0; cursor:pointer; }
   .sw.custom { background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red); }
   .sheet label { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .files { display:grid; grid-template-columns:1fr auto auto; gap:6px; align-items:center; }
-  .files button { background:rgba(255,255,255,.1); color:#f5f5f7; border-radius:7px; padding:3px 8px; font-size:12px; }
   .mysounds { list-style:none; padding:0; display:flex; flex-direction:column; gap:4px; }
   .mysounds:empty { display:none; }
   .mysounds li { display:flex; align-items:center; gap:6px; background:rgba(255,255,255,.06); border-radius:8px; padding:4px 4px 4px 10px; }
@@ -80,7 +78,11 @@
   .mini-btns { display:flex; gap:6px; }
   body.compact .app, body.compact .tools, body.compact .sheet { display:none; }
   body.compact .mini { display:flex; }
-  .mini-bar { position:fixed; left:0; bottom:0; height:3px; background:var(--accent); transition:width .3s linear; }
+  .mini-bar { position:fixed; left:0; bottom:0; height:3px; background:var(--accent); transition:width .2s linear; }
+  .time { white-space:nowrap; }
+  .time.long { font-size:44px; letter-spacing:-1.5px; }
+  #time.long .u { padding:0 2px; }
+  .mini .time.long { font-size:30px; letter-spacing:-1px; }
 </style>
 </head>
 <body>
@@ -133,11 +135,11 @@
 <div class="mini">
   <div class="time" id="miniTime">05:00</div>
   <div class="mini-btns">
-    <button class="tool" id="miniPlay" aria-label="시작/일시정지">▶</button>
-    <button class="tool" id="miniPin" aria-label="항상 위에 고정" aria-pressed="false">
+    <button class="tool" id="miniPlay" title="시작/일시정지" aria-label="시작/일시정지">▶</button>
+    <button class="tool" id="miniPin" title="항상 위에 고정" aria-label="항상 위에 고정" aria-pressed="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4z"/></svg>
     </button>
-    <button class="tool" id="grow" aria-label="크게 보기">
+    <button class="tool" id="grow" title="크게 보기" aria-label="크게 보기">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
     </button>
   </div>
@@ -155,6 +157,7 @@ const COLORS = ["glass", "#1d1d1f", "#ffffff", "#ffc943", "#ff8577", "#ffa3e5", 
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem("timer2") || "{}"); } catch (e) {}
 const S = Object.assign({ total: 300, onTop: false, sound: "rattle", tickSound: "figjam", vol: 0.8, loop: false, tick: true, muted: false, bg: "glass" }, saved);
+S.onTop = false;   // 켤 때는 항상 고정이 풀린 상태로 시작해요
 if (!saved.v2) { S.sound = "rattle"; S.v2 = true; }
 // 이번 업데이트부터 피그잼 원본 소리를 기본으로 사용합니다.
 if (!saved.figmaAudioV1) { S.sound = "figjam"; S.figmaAudioV1 = true; }
@@ -175,7 +178,7 @@ let volumePreviewStopTimer = null;
 let volumeDragging = false;
 const effectiveVolume = () => S.muted ? 0 : S.vol;
 let countdownPlaying = false;
-let previewTimer = null;
+let previewTimer = null, previewTicks = [];
 function stopCountdown() {
   figjamCountdown.pause(); figjamCountdown.currentTime = 0; countdownPlaying = false;
 }
@@ -185,6 +188,7 @@ function stopSources() {
 function stopPreview() {
   stopVolumePreview();
   clearTimeout(previewTimer); previewTimer = null;
+  previewTicks.forEach(clearTimeout); previewTicks = [];
   stopCountdown(); figjamEnd.pause(); figjamEnd.currentTime = 0; stopSources(); send("stopSound");
   $("#preview").textContent = "미리 듣기";
 }
@@ -242,7 +246,17 @@ function finishVolumeAdjustment() {
 // 기존 합성음도 같은 볼륨으로 조절합니다.
 let ac = null;
 let master = null;
-const audio = () => { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = effectiveVolume(); master.connect(ac.destination); } if (ac.state === "suspended") ac.resume(); return ac; };
+const audio = () => { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = effectiveVolume(); master.connect(ac.destination); } if (ac.state === "suspended") ac.resume(); restAudio(); return ac; };
+// 소리를 안 내는 동안은 소리 장치를 쉬게 해서 배터리를 아껴요.
+let restTimer = null;
+function restAudio() {
+  if (!ac || !ac.suspend) return;
+  clearTimeout(restTimer);
+  restTimer = setTimeout(() => {
+    if (sources.size || (running() && leftMs() < 8000)) return restAudio();
+    if (ac.state === "running") ac.suspend();
+  }, 4000);
+}
 function tone(freq, at, dur, vol, type = "sine") {
   const c = audio(), o = trackSource(c.createOscillator()), g = c.createGain();
   o.type = type; o.frequency.value = freq;
@@ -377,8 +391,14 @@ const fmt = ms => {
 const running = () => endAt !== null;
 const leftMs = () => running() ? Math.max(0, endAt - Date.now()) : remaining;
 
+let lastKey = "";
 function render() {
   const left = leftMs(), txt = fmt(left), frac = S.total ? Math.min(1, left / (S.total * 1000)) : 0;
+  // 보이는 게 그대로면 다시 그리지 않아요(1초에 5번 확인하지만 실제로는 바뀔 때만).
+  const pct = running() ? Math.round(frac * 300) / 3 : frac * 100;
+  const key = [txt, pct, unit, running(), finished, S.total, left === S.total * 1000].join("|");
+  if (key === lastKey) return left;
+  lastKey = key;
   // 큰 시계는 분·초 칸을 따로 그려요(눌러서 단위를 고를 수 있게, 바뀐 칸만 고쳐요).
   const t = Math.ceil(left / 1000), h = Math.floor(t / 3600), p2 = n => String(n).padStart(2, "0");
   const parts = { th: h ? String(h) : "", tm: h ? p2(Math.floor(t % 3600 / 60)) : p2(Math.floor(t / 60)), ts: p2(t % 60) };
@@ -394,15 +414,15 @@ function render() {
     $("#plus").title = `${step} 더하기`; $("#plus").setAttribute("aria-label", `${step} 더하기`);
   }
   $("#miniTime").textContent = txt;
+  $("#time").classList.toggle("long", h > 0); $("#miniTime").classList.toggle("long", h > 0);
   for (const el of [$("#time"), $("#miniTime")]) {
     el.classList.toggle("done", finished);
     el.classList.toggle("warn", running() && left <= 5000);
   }
-  $("#bar").style.width = $("#miniBar").style.width = (frac * 100) + "%";
+  $("#bar").style.width = $("#miniBar").style.width = pct + "%";
   const fresh = !running() && left === S.total * 1000;
   $("#play").textContent = finished ? "알람 끄기" : running() ? "일시정지" : fresh ? "시작" : "계속";
   $("#miniPlay").textContent = finished ? "■" : running() ? "❚❚" : "▶";
-  // 돌아가는 동안: −는 끄고 +는 "1분 더"
   const stepMs = unit === "s" ? 1000 : 60000;
   $("#minus").disabled = finished || (running() ? left <= stepMs : remaining <= stepMs);
   const badge = running() ? txt.replace(/^0/, "") : (finished ? "!" : null);
@@ -412,10 +432,12 @@ function render() {
 function tick() {
   const left = render();
   if (left <= 0) return done();
+  if (left < 7000 && ac && ac.state === "suspended") audio();   // 마지막 5초 소리가 늦지 않게 미리 깨워요
   const sec = Math.ceil(left / 1000);
   if (S.tick && sec <= 5 && sec !== lastTickSec) { lastTickSec = sec; playTick(sec); }
 }
 function start() {
+  if (running()) return;
   if (remaining <= 0) remaining = S.total * 1000;
   stopPreview(); finished = false; lastTickSec = null; audio();
   endAt = Date.now() + remaining;
@@ -439,19 +461,23 @@ function done() {
   startAlarm(); send("finish");
   render();
 }
-function stopAlarm() { finished = false; stopAlarmSound(); remaining = S.total * 1000; render(); }
-function reset() { pause(); stopAlarm(); }
-function toggle() { finished ? stopAlarm() : running() ? pause() : start(); }
+function stopAlarm() { finished = false; send("alarmOff"); stopAlarmSound(); remaining = S.total * 1000; render(); }
+function reset() { editWasRunning = false; closeEdit(false); pause(); stopAlarm(); }
+function toggle() {
+  if (editing()) { closeEdit(true); if (!running()) start(); return; }   // 입력 중이면 입력한 시간으로 바로 시작
+  finished ? stopAlarm() : running() ? pause() : start();
+}
 function adjust(dir) {
+  closeEdit(true);
   const step = unit === "s" ? 1 : 60;
   if (running()) {
     const left = leftMs();
     if (dir > 0 && left + step * 1000 > MAX_SEC * 1000) return;
     if (dir < 0 && left <= step * 1000) return;            // 빼면 0 이하가 되면 안 돼요
-    stopPreview(); endAt += dir * step * 1000; S.total = Math.max(1, S.total + dir * step); lastTickSec = null;
+    stopPreview(); endAt += dir * step * 1000; S.total = Math.max(1, Math.min(S.total + dir * step, MAX_SEC)); lastTickSec = null;
     scheduleNative();
   } else {
-    if (finished) { finished = false; stopAlarmSound(); remaining = S.total * 1000; }
+    if (finished) { finished = false; send("alarmOff"); stopAlarmSound(); remaining = S.total * 1000; }
     const fresh = remaining === S.total * 1000;
     const cur = Math.ceil(remaining / 1000);
     if (dir < 0 && cur <= step) return;
@@ -478,7 +504,10 @@ function parseTime(v) {
   return parseInt(v.slice(0, -2), 10) * 60 + parseInt(v.slice(-2), 10);   // 앞은 분, 뒤 두 자리는 초
 }
 let editWasRunning = false, editStart = "";
+const editing = () => !$("#timeEdit").hidden;
 function openEdit() {
+  if (editing()) return;
+  if (document.body.classList.contains("compact")) grow();   // 작은 창에는 입력칸이 없어요
   editWasRunning = running();
   if (editWasRunning) pause();
   if (finished) stopAlarm();
@@ -542,10 +571,11 @@ function applyPin() {
   send("onTop", { on: S.onTop });
 }
 $("#pin").onclick = $("#miniPin").onclick = () => { S.onTop = !S.onTop; save(); applyPin(); };
-$("#shrink").onclick = () => { closeSheet(); document.body.classList.add("compact"); send("compact", { on: true }); };
+function shrink() { closeSheet(); closeEdit(true); document.body.classList.add("compact"); send("compact", { on: true }); }
+$("#shrink").onclick = shrink;
+function toggleCompact() { document.body.classList.contains("compact") ? grow() : shrink(); }
 function grow() { document.body.classList.remove("compact"); send("compact", { on: false }); }
 $("#grow").onclick = grow;
-let sheetFromMini = false;   // (작은 창 설정 버튼은 없앴어요)
 
 // ───── 설정 ─────
 // 설정을 열면 다 보이게 창 높이를 맞추고, 닫으면 원래대로.
@@ -553,17 +583,19 @@ function fitSheet() {
   const sh = $("#sheet");
   if (sh.hidden) return;
   const need = sh.offsetTop + sh.scrollHeight + 12;
-  if (need > window.innerHeight) send("fitHeight", { h: need });
+  send("fitHeight", { h: need });
 }
 const closeSheet = () => {
   if ($("#sheet").hidden) return;
   stopVolumePreview(); $("#sheet").hidden = true; $("#gear").setAttribute("aria-expanded", "false");
   send("fitHeight", { h: null });
-  if (sheetFromMini) { sheetFromMini = false; document.body.classList.add("compact"); send("compact", { on: true }); }
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // 단축키가 바로 듣게
 };
 $("#gear").onclick = e => {
   e.stopPropagation();
   if (!$("#sheet").hidden) return closeSheet();
+  closeEdit(true);
+  $("#fileNote").textContent = "";
   $("#sheet").hidden = false; $("#gear").setAttribute("aria-expanded", "true");
   fitSheet();
 };
@@ -633,6 +665,8 @@ function previewEnd() {
   stopPreview();
   playEndOnce();
 }
+// 내 소리는 길 수 있어서 끝까지 들려줘요.
+function endLength() { const b = isMine(S.sound) && myBuf[mineId(S.sound)]; return b ? b.duration * 1000 + 200 : 0; }
 function playEndOnce() {
   if (isMine(S.sound)) playMine(mineId(S.sound));
   else if (SOUNDS[S.sound]) SOUNDS[S.sound][1]();
@@ -654,19 +688,19 @@ $("#mute").onclick = () => {
   syncVolume(); save();
 };
 $("#preview").onclick = () => {
-  if (running() || finished) { $("#fileNote").textContent = "미리 듣기는 타이머를 멈춘 뒤 사용할 수 있어요."; return; }
+  if (running() || finished) return note("미리 듣기는 타이머를 멈춘 뒤 사용할 수 있어요.");
   if (previewTimer !== null) { stopPreview(); return; }
   stopPreview(); $("#preview").textContent = "듣기 중지";
   if (S.tick) {
-    if (S.tickSound !== "figjam") { [5, 4, 3, 2, 1].forEach((sec, i) => setTimeout(() => { if (previewTimer !== null) playTick(sec); }, i * 1000)); }
+    if (S.tickSound !== "figjam") { previewTicks = [5, 4, 3, 2, 1].map((sec, i) => setTimeout(() => playTick(sec), i * 1000)); }
     else playMedia(figjamCountdown);
   }
   previewTimer = setTimeout(() => {
     stopCountdown(); playEndOnce();
-    previewTimer = setTimeout(stopPreview, 2200);
+    previewTimer = setTimeout(stopPreview, Math.max(2600, endLength()));
   }, S.tick ? 5000 : 0);
 };
-$("#tickSound").onchange = e => { S.tickSound = e.target.value; save(); stopCountdown(); if (!running() && !finished) playTick(3); };
+$("#tickSound").onchange = e => { S.tickSound = e.target.value; save(); if (!running() && !finished) stopPreview(); else stopCountdown(); if (!running() && !finished) playTick(3); };
 $("#tick").checked = S.tick;
 $("#tick").onchange = e => { S.tick = e.target.checked; save(); if (!S.tick) stopCountdown(); };
 syncVolume();
@@ -674,7 +708,7 @@ $("#loop").checked = S.loop;
 $("#loop").onchange = e => { S.loop = e.target.checked; save(); if (finished) startAlarm(); };
 
 // 내 소리 추가 / 듣기 / 지우기
-const note = t => { $("#fileNote").textContent = t; };
+const note = t => { $("#fileNote").textContent = t; fitSheet(); };
 function renderMyList() {
   const ul = $("#mySounds"); ul.innerHTML = "";
   myLib.forEach(x => {
@@ -735,7 +769,6 @@ document.addEventListener("pointerdown", e => {
 document.addEventListener("contextmenu", e => { if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); });
 // ───── 엔딩 크레딧: 화면 전체로 영화처럼 ─────
 function openCredits() {
-  sheetFromMini = false;
   closeSheet();
   if (window.__NATIVE__) send("credits", { vol: effectiveVolume() });
   else window.open(`credits.html?vol=${effectiveVolume()}`, "_blank");
@@ -744,17 +777,28 @@ $("#verBtn").onclick = e => { e.stopPropagation(); openCredits(); };
 
 document.addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.repeat && !/^Arrow|^[-+=]$/.test(e.key)) return;   // 길게 눌러도 시작·정지가 왔다 갔다 하지 않게
   if (e.key === "Escape" && !$("#sheet").hidden) { closeSheet(); return; }
   if (e.key === "Escape" && finished) { stopAlarm(); return; }
   if (/INPUT|SELECT|BUTTON/.test(document.activeElement.tagName)) return;
-  if (e.code === "Space") { e.preventDefault(); toggle(); }
-  else if (e.key === "r" || e.key === "R") reset();
+  if (e.code === "Space" || e.code === "KeyS") { e.preventDefault(); toggle(); }
+  else if (e.code === "KeyR") reset();
+  else if (e.code === "KeyM") toggleCompact();
   else if (/^[0-9]$/.test(e.key) && !running() && !finished) { openEdit(); $("#timeEdit").value = e.key; e.preventDefault(); }
   else if (e.key === "ArrowLeft") setUnit("m");
   else if (e.key === "ArrowRight") setUnit("s");
   else if (e.key === "ArrowUp" || e.key === "+" || e.key === "=") adjust(1);
-  else if (e.key === "ArrowDown" || e.key === "-") { if (!running()) adjust(-1); }
+  else if (e.key === "ArrowDown" || e.key === "-") adjust(-1);
 });
+
+// 발표 중에도 듣는 단축키(⌥S·R·M·+·−). 맥 쪽에서 불러요.
+window.__hotKey = n => {
+  if (n === 1) toggle();
+  else if (n === 2) reset();
+  else if (n === 3) adjust(1);
+  else if (n === 4) adjust(-1);
+  else if (n === 5) toggleCompact();
+};
 
 save(); applyPin(); applyBg(); render();
 </script>

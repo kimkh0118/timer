@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import Cocoa
 import WebKit
 
@@ -85,7 +86,7 @@ final class Credits: NSObject, WKScriptMessageHandler {
         let front = NSWorkspace.shared.frontmostApplication
         if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier { returnTo = front }
         let w = CreditsWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        w.level = .screenSaver
+        w.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)   // 고정한 타이머보다 위
         w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         w.backgroundColor = .black
         w.isOpaque = true
@@ -114,6 +115,18 @@ final class Credits: NSObject, WKScriptMessageHandler {
         w.orderOut(nil)
         w.contentView = nil
         if let app = returnTo, !app.isTerminated { returnTo = nil; activateAfterMouseUp(app) }
+    }
+}
+
+private let slideApps = ["com.apple.iWork.Keynote", "com.apple.iWork.Pages", "com.microsoft.Powerpoint"]
+func slideshowRunning() -> Bool {
+    guard let app = NSWorkspace.shared.frontmostApplication, let id = app.bundleIdentifier, slideApps.contains(id),
+          let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return false }
+    // 슬라이드쇼 = 보통 창보다 높은 층에서 화면 하나를 통째로 덮은 창
+    return list.contains { w in
+        guard (w[kCGWindowOwnerPID as String] as? Int32) == app.processIdentifier, (w[kCGWindowLayer as String] as? Int ?? 0) > 0,
+              let d = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: d as CFDictionary) else { return false }
+        return NSScreen.screens.contains { $0.frame.width == r.width && $0.frame.height == r.height }
     }
 }
 
@@ -174,8 +187,11 @@ final class Bridge: NSObject, WKScriptMessageHandler {
             sound?.volume = Float(max(0, min(1, b["vol"] as? Double ?? 0)))
         case "stopSound":
             sound?.stop(); sound = nil
+        case "alarmOff":
+            stopBounce()
         case "finish":
-            NSApp.requestUserAttention(.criticalRequest)
+            stopBounce()
+            attention = NSApp.requestUserAttention(.criticalRequest)
             NSApp.dockTile.badgeLabel = "!"
             if let w = window {
                 if w.isMiniaturized { w.deminiaturize(nil) }
@@ -185,12 +201,21 @@ final class Bridge: NSObject, WKScriptMessageHandler {
         }
     }
 
+    /// Dock 아이콘 뛰기를 멈춰요. 타이머 버튼은 앱을 앞으로 부르지 않아서 직접 멈춰야 해요.
+    private var attention: Int?
+    private func stopBounce() {
+        if let a = attention { NSApp.cancelUserAttentionRequest(a); attention = nil }
+    }
+
     /// 압정 켜면 모든 데스크탑·전체 화면 위에 떠 있고, 끄면 보통 창이에요.
     func applyTopLevel() {
         guard let w = window else { return }
         if onTop {
             w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            w.level = .floating
+            // 키노트 같은 발표 화면은 .floating보다 위라서 더 높게 올려요.
+            // 설정을 여는 동안은 목록·색상 고르기·파일 선택 창이 가려지지 않게 낮춰요.
+            // (발표 중에는 슬라이드 뒤로 숨지 않을 만큼만 낮춰요)
+            w.level = !sheetOpen ? .screenSaver : slideshowRunning() ? NSWindow.Level(rawValue: 100) : .floating
             if w.isVisible { w.orderFrontRegardless() }
         } else {
             w.collectionBehavior = []
@@ -225,11 +250,24 @@ final class Bridge: NSObject, WKScriptMessageHandler {
         applyTopLevel()
     }
 
-    var restoreFrame: NSRect? { normalFrame ?? sheetFrame }
+    var restoreFrame: NSRect? {
+        if let nf = normalFrame { return nf }
+        guard let sf = sheetFrame, let cur = window?.frame else { return nil }
+        return NSRect(x: cur.minX, y: cur.maxY - sf.height, width: cur.width, height: sf.height)
+    }
+
+    /// 화면을 새로 불러오기 전에 예전 알람·상태를 깨끗이 지워요.
+    func resetForReload() {
+        scheduleAlarm(at: nil, ticks: []); stopAll(); stopBounce()
+        wantsKey = false; previousApp = nil
+        setCompact(false); fitHeight(nil)
+    }
 
     /// 설정 창이 다 보이도록 창을 잠깐 아래로 늘렸다가, 닫으면 원래 크기로 돌려요.
     private var sheetFrame: NSRect?
+    private var sheetOpen = false
     func fitHeight(_ h: Double?) {
+        if sheetOpen != (h != nil) { sheetOpen = h != nil; applyTopLevel() }
         guard let w = window, normalFrame == nil else { return }
         if let h = h {
             let cur = w.contentRect(forFrameRect: w.frame).height
@@ -245,7 +283,9 @@ final class Bridge: NSObject, WKScriptMessageHandler {
             w.setFrame(f, display: true, animate: true)
         } else if let sf = sheetFrame {
             sheetFrame = nil
-            w.setFrame(sf, display: true, animate: true)
+            // 설정을 연 채로 창을 옮겼으면 옮긴 자리에서 높이만 되돌려요.
+            let cur = w.frame
+            w.setFrame(NSRect(x: cur.minX, y: cur.maxY - sf.height, width: cur.width, height: sf.height), display: true, animate: true)
             w.setFrameAutosaveName("TimerMain2")
         }
     }
@@ -341,8 +381,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         if f.width < 360 || f.height < 300 {
             window.setFrame(NSRect(x: f.minX, y: f.maxY - 320, width: 400, height: 320), display: false)
         }
+        lastOtherApp = NSWorkspace.shared.runningApplications.first { $0.ownsMenuBar && $0 != .current }
         bridge.web = web
         bridge.window = window
+        registerHotKeys()
         (window as? MainPanel)?.onUnwantedKey = { [weak self] in
             guard let self = self, !self.bridge.wantsKey, let prev = self.lastOtherApp, !prev.isTerminated else { return }
             activateAfterMouseUp(prev)
@@ -351,6 +393,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                                                           name: NSWorkspace.didActivateApplicationNotification, object: nil)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// 어느 앱을 쓰고 있든(발표 중에도) 듣는 단축키. 누른 키는 타이머만 받아서 슬라이드가 넘어가지 않아요.
+    private func registerHotKeys() {
+        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetEventDispatcherTarget(), { _, event, ctx in
+            var id = EventHotKeyID()
+            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+                              MemoryLayout<EventHotKeyID>.size, nil, &id)
+            let me = Unmanaged<AppDelegate>.fromOpaque(ctx!).takeUnretainedValue()
+            me.bridge.web?.evaluateJavaScript("window.__hotKey && window.__hotKey(\(id.id))", completionHandler: nil)
+            return noErr
+        }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
+        let keys = [kVK_ANSI_S, kVK_ANSI_R, kVK_ANSI_Equal, kVK_ANSI_Minus, kVK_ANSI_M]
+        for (i, k) in keys.enumerated() {
+            var ref: EventHotKeyRef?
+            let st = RegisterEventHotKey(UInt32(k), UInt32(optionKey), EventHotKeyID(signature: 0x544D4552, id: UInt32(i + 1)),
+                                         GetEventDispatcherTarget(), 0, &ref)
+            if st != noErr { NSLog("단축키 등록 실패 %d (%d)", i + 1, st) }
+        }
+        watchSlides(NSWorkspace.shared.frontmostApplication)
+    }
+
+    /// 발표 앱이 앞에 있을 때만 슬라이드쇼인지 살펴봐요(평소엔 아무 일도 안 해요).
+    private var slideWatch: Timer?
+    private func watchSlides(_ app: NSRunningApplication?) {
+        slideWatch?.invalidate(); slideWatch = nil
+        if let id = app?.bundleIdentifier, slideApps.contains(id) {
+            let t = Timer(timeInterval: 0.7, repeats: true) { [weak self] _ in self?.updateSlideKeys() }
+            t.tolerance = 0.2
+            RunLoop.main.add(t, forMode: .common)
+            slideWatch = t
+        }
+        updateSlideKeys()
+    }
+
+    /// 슬라이드쇼가 떠 있는 동안에만 S·R·M·+·− 한 키로도 조작해요. 늘 켜 두면 다른 앱에서 그 글자를 칠 수 없어서요.
+    private var slideKeys: [EventHotKeyRef] = []
+    private func updateSlideKeys() {
+        let on = slideshowRunning()
+        guard on == slideKeys.isEmpty else { return }
+        if on {
+            for (id, k) in [(1, kVK_ANSI_S), (2, kVK_ANSI_R), (5, kVK_ANSI_M), (3, kVK_ANSI_Equal), (4, kVK_ANSI_Minus), (3, kVK_ANSI_KeypadPlus), (4, kVK_ANSI_KeypadMinus)] {
+                var ref: EventHotKeyRef?
+                RegisterEventHotKey(UInt32(k), 0, EventHotKeyID(signature: 0x544D4552, id: UInt32(id)), GetEventDispatcherTarget(), 0, &ref)
+                if let ref = ref { slideKeys.append(ref) }
+            }
+        } else {
+            slideKeys.forEach { UnregisterEventHotKey($0) }
+            slideKeys = []
+        }
     }
 
     /// 화면의 파일 고르기(내 소리 추가)에 맥 파일 선택 창을 띄워요.
@@ -386,7 +479,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     /// 화면을 그리는 프로세스가 죽으면 빈 창이 되니 다시 불러와요.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        bridge.setCompact(false)
+        bridge.resetForReload()
         if let url = Bundle.main.url(forResource: "index", withExtension: "html") {
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }
@@ -408,8 +501,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     /// 마지막으로 앞에 있던 다른 앱(키보드를 돌려줄 곳)
     var lastOtherApp: NSRunningApplication?
     @objc func otherAppActivated(_ n: Notification) {
-        guard let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-              app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+        guard let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+        watchSlides(app)
+        guard app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
         lastOtherApp = app
     }
     func applicationDidResignActive(_ notification: Notification) {

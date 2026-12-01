@@ -24,7 +24,7 @@ echo "window.CREDIT_STATS = { commits: $COMMITS, versions: $((VERSIONS + 1)) };"
 # Apple Silicon + Intel 둘 다 돌아가는 유니버설 앱으로 만들어요.
 TMP_BIN="$(mktemp -d)"
 for ARCH in arm64 x86_64; do
-  xcrun swiftc -O -target "$ARCH-apple-macos11.0" "$ROOT/src/main.swift" -o "$TMP_BIN/Timer-$ARCH" -framework Cocoa -framework WebKit
+  xcrun swiftc -O -target "$ARCH-apple-macos11.0" "$ROOT/src/main.swift" -o "$TMP_BIN/Timer-$ARCH" -framework Cocoa -framework WebKit -framework Carbon
 done
 lipo -create "$TMP_BIN/Timer-arm64" "$TMP_BIN/Timer-x86_64" -output "$APP/Contents/MacOS/Timer"
 rm -rf "$TMP_BIN"
