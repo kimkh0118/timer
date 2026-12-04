@@ -78,7 +78,7 @@
           "src": "/static/products/timer/settings.png",
           "alt": "설정 화면: 배경색·글자 색과 소리 설정",
           "width": 428,
-          "height": 600
+          "height": 640
         },
         {
           "src": "/static/products/timer/mini.png",
