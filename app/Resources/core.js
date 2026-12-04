@@ -1,6 +1,6 @@
 // 타이머 핵심 규칙 — 화면(index.html)과 테스트(Node)가 함께 써요. DOM에 손대지 않는 순수 함수만 둬요.
 (function (root) {
-  const MAX_SEC = 999 * 60 + 59;
+  const MAX_SEC = 99 * 3600 + 59 * 60 + 59;   // 99:59:59
   const DEFAULTS = { total: 300, onTop: false, sound: "rattle", tickSound: "figjam", vol: 0.8, loop: false, tick: true, muted: false, bg: "glass", bgAlpha: 1, fg: "auto" };
   const PRESETS = ["glass", "#1d1d1f", "#ffffff", "#ffc943", "#ff8577", "#ffa3e5", "#9747ff", "#5eb5ff", "#66d575"];
 

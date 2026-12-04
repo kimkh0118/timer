@@ -95,7 +95,7 @@
     background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),var(--hue,#f00); box-shadow:inset 0 0 0 1px rgba(255,255,255,.12); }
   .strip { position:relative; height:14px; border-radius:7px; cursor:pointer; touch-action:none; }
   .hue { background:linear-gradient(to right,#f00,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00); }
-  .alpha { background:linear-gradient(to right,transparent,var(--solid,#fff)),repeating-conic-gradient(rgba(255,255,255,.28) 0 25%,rgba(255,255,255,.08) 0 50%) 0 0/10px 10px; }
+  .alpha { background:linear-gradient(to right,var(--solid,#fff),transparent),repeating-conic-gradient(rgba(255,255,255,.28) 0 25%,rgba(255,255,255,.08) 0 50%) 0 0/10px 10px; }
   .knob { position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; border-radius:50%; border:2.5px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.4); pointer-events:none; }
   .strip .knob { top:50%; }
   .sv:focus-visible, .strip:focus-visible { outline:2px solid #fff; outline-offset:2px; }
@@ -143,8 +143,13 @@
   .sheet select { max-width:150px; background:rgba(0,0,0,.25); color:#f5f5f7; border:1px solid rgba(255,255,255,.12); border-radius:7px; padding:4px 6px; font:inherit; font-size:12.5px; }
 
   /* 엔딩 크레딧 버튼 (설정 맨 아래) */
-  .ver { align-self:center; padding:6px 12px; border-radius:8px; background:transparent !important; color:rgba(245,245,247,.4); font-size:11px; letter-spacing:.06em; }
-  .ver:hover { color:#f5f5f7; background:rgba(255,255,255,.12) !important; }
+  /* 이스터 에그: 작은 알 모양. 올리면 살짝 흔들려요 */
+  .ver { align-self:center; padding:4px 10px; border-radius:8px; background:transparent !important; line-height:0; opacity:.45; transition:opacity .15s; }
+  .ver svg { width:14px; height:18px; display:block; }
+  .ver:hover, .ver:focus-visible { opacity:1; }
+  .ver:hover svg { animation:wobble .5s ease-in-out; }
+  @keyframes wobble { 0%,100% { transform:rotate(0); } 25% { transform:rotate(-12deg); } 75% { transform:rotate(12deg); } }
+  @media (prefers-reduced-motion:reduce) { .ver:hover svg { animation:none; } }
 
   /* 새 버전 알림 */
   .update { position:fixed; left:0; right:0; width:max-content; margin:0 auto; bottom:10px; padding:5px 14px; border-radius:999px; background:var(--accent); color:#fff; font-size:12px; font-weight:600; white-space:nowrap; z-index:4; }
@@ -210,7 +215,7 @@
   <button class="add-sound" id="addSound">＋ 소리 파일 추가</button>
   <input type="file" id="filePick" accept="audio/*,.mp3,.wav,.m4a,.aac,.aiff,.caf" hidden>
   <p class="note" id="fileNote"></p>
-  <button class="ver" id="verBtn" title="엔딩 크레딧 보기">엔딩 크레딧</button>
+  <button class="ver" id="verBtn" title="?" aria-label="엔딩 크레딧 보기"><svg viewBox="0 0 14 18" aria-hidden="true"><path d="M7 .8C3.6.8.8 6.2.8 10.6.8 14.6 3.6 17.2 7 17.2s6.2-2.6 6.2-6.6C13.2 6.2 10.4.8 7 .8z" fill="#f5f5f7"/><path d="M1.3 9.6l2.2-1.6 2.2 1.6 2.4-1.6 2.3 1.6 2.3-1.6" fill="none" stroke="#ff8577" stroke-width="1.3" stroke-linejoin="round"/><circle cx="4.6" cy="13" r=".9" fill="#5eb5ff"/><circle cx="9.4" cy="13.6" r=".9" fill="#66d575"/><circle cx="7" cy="5.2" r=".8" fill="#ffc943"/></svg></button>
  </div>
 <div class="view" id="colorView" role="tabpanel" hidden>
   <h3>색 고르기</h3>
@@ -826,10 +831,11 @@ const pk = { h: 0, s: 0, v: .23, a: 1 };
 const pkHex = () => Core.hsvToHex(pk.h, pk.s, pk.v);
 function drawPicker() {
   $("#sv").style.setProperty("--hue", Core.hsvToHex(pk.h, 1, 1));
-  Object.assign($("#svKnob").style, { left: pk.s * 100 + "%", top: (1 - pk.v) * 100 + "%", background: pkHex() });
-  $("#hueKnob").style.left = pk.h / 360 * 100 + "%"; $("#hueKnob").style.background = Core.hsvToHex(pk.h, 1, 1);
+  const at = f => `calc(8px + (100% - 16px) * ${f})`;   // 손잡이가 끝에서도 판 밖으로 안 나가게
+  Object.assign($("#svKnob").style, { left: at(pk.s), top: at(1 - pk.v), background: pkHex() });
+  $("#hueKnob").style.left = at(pk.h / 360); $("#hueKnob").style.background = Core.hsvToHex(pk.h, 1, 1);
   $("#alpha").style.setProperty("--solid", pkHex());
-  $("#alphaKnob").style.left = (pk.a - .3) / .7 * 100 + "%";
+  $("#alphaKnob").style.left = at((1 - pk.a) / .7);   // 오른쪽으로 갈수록 투명
   $("#alphaVal").textContent = Math.round((1 - pk.a) * 100) + "%";
   $("#sv").setAttribute("aria-valuetext", `진하기 ${Math.round(pk.s * 100)}%, 밝기 ${Math.round(pk.v * 100)}%`);
   $("#hue").setAttribute("aria-valuenow", Math.round(pk.h));
@@ -857,15 +863,15 @@ function commitPick() { const v = pkHex(); setBg(v, pk.a); bgNote(contrastNote(v
 function dragArea(el, onMove) {
   el.addEventListener("pointerdown", e => {
     e.preventDefault(); el.focus({ preventScroll: true }); el.setPointerCapture(e.pointerId);
-    const move = ev => { const r = el.getBoundingClientRect(); onMove(Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height))); livePick(); };
+    const move = ev => { const r = el.getBoundingClientRect(); onMove(Math.min(1, Math.max(0, (ev.clientX - r.left - 8) / (r.width - 16))), Math.min(1, Math.max(0, (ev.clientY - r.top - 8) / (r.height - 16)))); livePick(); };
     const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); commitPick(); };
     el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
     move(e);
   });
 }
 dragArea($("#sv"), (x, y) => { pk.s = x; pk.v = 1 - y; });
-dragArea($("#hue"), x => { pk.h = x * 359.9; if (pk.s < .05 && pk.v < .3) { pk.s = .75; pk.v = .85; } });   // 회색에서 색상을 고르면 바로 색이 보이게
-dragArea($("#alpha"), x => { pk.a = Math.round((.3 + x * .7) * 100) / 100; });
+dragArea($("#hue"), x => { pk.h = x * 359.9; if (pk.s < .05) { pk.s = .75; if (pk.v < .3) pk.v = .85; } });   // 흰색·회색·유리에서 색상을 고르면 바로 색이 보이게
+dragArea($("#alpha"), x => { pk.a = Math.round((1 - x * .7) * 100) / 100; });
 // 키보드로도: 화살표로 조금씩, Shift와 함께면 크게
 const nudge = (el, f) => el.addEventListener("keydown", e => {
   const step = e.shiftKey ? 10 : 1, d = { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
@@ -873,7 +879,7 @@ const nudge = (el, f) => el.addEventListener("keydown", e => {
 });
 nudge($("#sv"), (dx, dy) => { pk.s = Math.min(1, Math.max(0, pk.s + dx / 100)); pk.v = Math.min(1, Math.max(0, pk.v + dy / 100)); });
 nudge($("#hue"), (dx, dy) => { pk.h = (pk.h + (dx || dy) * 2 + 360) % 360; });
-nudge($("#alpha"), (dx, dy) => { pk.a = Math.min(1, Math.max(.3, Math.round((pk.a + (dx || dy) / 100) * 100) / 100)); });
+nudge($("#alpha"), (dx, dy) => { pk.a = Math.min(1, Math.max(.3, Math.round((pk.a - (dx || dy) / 100) * 100) / 100)); });
 
 // 스포이드: 화면 아무 곳의 색을 가져와요. (윈도우판은 브라우저 기능, 맥은 시스템 색 고르기)
 let pickWait = null;
@@ -887,7 +893,7 @@ $("#eyedrop").onclick = async () => {
   const v = Core.normalizeHex(await pickScreenColor());
   if (!v) return bgNote("");
   Object.assign(pk, Core.hexToHsv(v)); livePick(); commitPick();
-  bgNote(contrastNote(v) || `${v.toUpperCase()} 을(를) 가져왔어요.`);
+  bgNote(contrastNote(v));
 };
 
 // 색 칸들: 기본 색 → 내가 추가한 색(마우스를 올리면 빨간 ×로 지우기) → 무지개(직접 고르기)
@@ -929,7 +935,7 @@ function addColor() {
   if (S.myColors.includes(c)) return bgNote("이미 추가한 색이에요.");
   if (S.myColors.length >= 20) return bgNote("색은 20개까지 추가할 수 있어요. 안 쓰는 색을 지워 주세요.", true);
   S.myColors.push(c); save(); renderSwatches();
-  openPanel("settings"); bgNote(`${c.toUpperCase()} 을(를) 내 색에 추가했어요.`);
+  openPanel("settings"); bgNote("");
 }
 // 지우기: 편집 모드(아이폰 홈 화면처럼) 또는 오른쪽 클릭. 지운 뒤 몇 초 동안 '되돌리기'를 보여 줘요(Gmail처럼).
 let colorEditing = false, undoTimer = null, lastRemoved = null;
@@ -983,7 +989,7 @@ $("#bgHex").oninput = e => {
 };
 function commitHex() {
   const el = $("#bgHex"), raw = el.value.trim(), v = Core.normalizeHex(raw);
-  if (v) { if (v !== S.bg) setBg(v); bgNote(contrastNote(v) || "저장했어요."); }
+  if (v) { if (v !== S.bg) setBg(v); bgNote(contrastNote(v)); }
   else if (raw) { syncBgFields(); applyBg(); bgNote("잘못된 색이라 원래 색으로 되돌렸어요.", true); }
   else syncBgFields();
 }
@@ -992,7 +998,7 @@ $("#bgHex").onkeydown = e => {
   else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); syncBgFields(); applyBg(); bgNote(""); }
 };
 $("#bgHex").onblur = commitHex;
-$("#bgReset").onclick = () => { setBg("glass", 1); bgNote("기본 배경(유리)으로 되돌렸어요."); };
+$("#bgReset").onclick = () => { setBg("glass", 1); bgNote(""); };
 
 // ───── 단축키 도움말: shortcuts.js 하나를 보고 그려요 ─────
 let hotkeyFailed = [];
