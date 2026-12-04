@@ -129,6 +129,53 @@
       },
       "releases": [
         {
+          "version": "2.0.3",
+          "date": "2026-12-04",
+          "notes": [
+            "Windows에서 Ctrl + Alt + 왼쪽 화살표는 큰 시간 단위로, Ctrl + Alt + 오른쪽 화살표는 작은 시간 단위로 바꿔요.",
+            "앱 도움말에서 Windows 단축키를 키별로 나눠 표시해요. 더하기는 Ctrl + Alt + =, 빼기는 Ctrl + Alt + -로 표시해요."
+          ],
+          "url": "https://github.com/kimkh0118/timer/releases/tag/v2.0.3",
+          "files": [
+            {
+              "id": "win-setup",
+              "os": "windows",
+              "name": "Timer-Setup.exe",
+              "kind": "설치 프로그램(EXE)",
+              "primary": true,
+              "size": 74595173,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.3/Timer-Setup.exe"
+            },
+            {
+              "id": "win-zip",
+              "os": "windows",
+              "name": "Timer-Windows-x64.zip",
+              "kind": "설치 없이 쓰는 ZIP (x64)",
+              "primary": false,
+              "size": 101368363,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.3/Timer-Windows-x64.zip"
+            },
+            {
+              "id": "mac-dmg",
+              "os": "macos",
+              "name": "Timer.dmg",
+              "kind": "설치 디스크 이미지(DMG)",
+              "primary": true,
+              "size": 832472,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.3/Timer.dmg"
+            },
+            {
+              "id": "mac-zip",
+              "os": "macos",
+              "name": "Timer.zip",
+              "kind": "압축 파일(ZIP)",
+              "primary": false,
+              "size": 544149,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.3/Timer.zip"
+            }
+          ]
+        },
+        {
           "version": "2.0.2",
           "date": "2026-12-04",
           "notes": [
@@ -323,53 +370,6 @@
               "primary": false,
               "size": 501391,
               "url": "https://github.com/kimkh0118/timer/releases/download/v1.8.1/Timer.zip"
-            }
-          ]
-        },
-        {
-          "version": "1.8.0",
-          "date": "2026-12-01",
-          "notes": [
-            "새 버전이 나오면 앱 아래에 업데이트 버튼이 떠요",
-            "키노트 슬라이드쇼 감지 보강 (노치·외부 화면·다른 키노트 버전)"
-          ],
-          "url": "https://github.com/kimkh0118/timer/releases/tag/v1.8.0",
-          "files": [
-            {
-              "id": "win-setup",
-              "os": "windows",
-              "name": "Timer-Setup.exe",
-              "kind": "설치 프로그램(EXE)",
-              "primary": true,
-              "size": 169139381,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v1.8.0/Timer-Setup.exe"
-            },
-            {
-              "id": "win-zip",
-              "os": "windows",
-              "name": "Timer-Windows-x64.zip",
-              "kind": "설치 없이 쓰는 ZIP (x64)",
-              "primary": false,
-              "size": 111487686,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v1.8.0/Timer-Windows-x64.zip"
-            },
-            {
-              "id": "mac-dmg",
-              "os": "macos",
-              "name": "Timer.dmg",
-              "kind": "설치 디스크 이미지(DMG)",
-              "primary": true,
-              "size": 825480,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v1.8.0/Timer.dmg"
-            },
-            {
-              "id": "mac-zip",
-              "os": "macos",
-              "name": "Timer.zip",
-              "kind": "압축 파일(ZIP)",
-              "primary": false,
-              "size": 501389,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v1.8.0/Timer.zip"
             }
           ]
         }
