@@ -296,6 +296,7 @@ let selShown = false, selTimer = null;
 function flashSel() { selShown = true; clearTimeout(selTimer); selTimer = setTimeout(() => { selShown = false; render(); }, 2000); }
 const UNITS = ["h", "m", "s"], STEP = { h: 3600, m: 60, s: 1 }, UNIT_NAME = { h: "1시간", m: "1분", s: "1초" };
 let remaining = S.total * 1000, endAt = null, ticker = null, finished = false, lastTickSec = null, lastBadge;
+let startedWithMs = null;  // 일시정지·재개와 시간 조절 중에도 첫 시작값을 기억해요.
 
 // ───── 소리 ─────
 const figjamCountdown = new Audio("figjam-countdown.wav");
@@ -592,6 +593,7 @@ function tick() {
 function start() {
   if (running() || updating) return;   // 업데이트로 다시 켜지는 중엔 시작하지 않아요
   if (remaining <= 0) remaining = S.total * 1000;
+  startedWithMs ??= remaining;
   stopPreview(); finished = false; lastTickSec = null; audio(); warmSounds();
   endAt = Date.now() + remaining;
   scheduleNative(); send("busy", { on: true });
@@ -614,7 +616,18 @@ function done() {
   startAlarm(); send("finish");
   render();
 }
-function stopAlarm() { finished = false; send("alarmOff"); stopAlarmSound(); remaining = S.total * 1000; render(); }
+function stopAlarm() {
+  finished = false;
+  send("alarmOff");
+  stopAlarmSound();
+  if (startedWithMs !== null) {
+    S.total = startedWithMs / 1000;
+    startedWithMs = null;
+    save();
+  }
+  remaining = S.total * 1000;
+  render();
+}
 function reset() { editWasRunning = false; closeEdit(false); pause(); stopAlarm(); }
 function toggle() {
   if (editing()) { closeEdit(true); if (!running()) start(); return; }   // 입력 중이면 입력한 시간으로 바로 시작
@@ -633,7 +646,7 @@ function adjust(dir) {
     stopPreview(); endAt += dir * step * 1000; S.total = Math.max(1, Math.min(S.total + dir * step, MAX_SEC)); lastTickSec = null;
     scheduleNative();
   } else {
-    if (finished) { finished = false; send("alarmOff"); stopAlarmSound(); remaining = S.total * 1000; }
+    if (finished) stopAlarm();
     const fresh = remaining === S.total * 1000;
     const cur = Math.ceil(remaining / 1000);
     if (dir < 0 && cur <= step) return;
@@ -682,7 +695,13 @@ function closeEdit(apply) {
   const sec = apply && editDigits ? Core.digitsToSec(editDigits) : null;
   ed.hidden = true; $("#time").hidden = false; editDigits = "";
   document.body.classList.remove("timeedit");
-  if (sec !== null && sec > 0) { S.total = Math.min(sec, MAX_SEC); remaining = S.total * 1000; save(); render(); }
+  if (sec !== null && sec > 0) {
+    startedWithMs = null;
+    S.total = Math.min(sec, MAX_SEC);
+    remaining = S.total * 1000;
+    save();
+    render();
+  }
   else if (editWasRunning) start();          // 그대로 닫으면 하던 타이머를 이어서
   else render();
   editWasRunning = false;
@@ -1256,9 +1275,15 @@ window.__smoke = mode => {
   const was = running();
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "s", code: "KeyS", bubbles: true }));
   out.keyStarts = running() !== was;
+  const initialMs = startedWithMs;
+  adjust(1);
+  pause();
+  adjust(1);
+  start();
   reset();
+  out.resetToStart = initialMs === remaining && S.total * 1000 === remaining && startedWithMs === null;
   out.playLabel = $("#play").textContent;
-  out.ok = out.keyStarts && !!out.playLabel && out.shortcuts > 0;
+  out.ok = out.keyStarts && out.resetToStart && !!out.playLabel && out.shortcuts > 0;
   return JSON.stringify(out);
 };
 

@@ -39,6 +39,7 @@ const check = (name, ok, info = "") => { checks.push({ name, ok }); console.log(
 try {
   const a = run("write");
   check("첫 실행·단축키로 시작", a.ok && a.exit === 0, JSON.stringify({ v: a.version, readyMs: a.readyMs, wallMs: a.wallMs, platform: a.platform }));
+  check("시간 조절·일시정지·재개 후 초기화하면 시작값으로 돌아감", a.resetToStart);
   check("첫 실행은 기본 설정", a.bg === "glass" && a.total === 300, `bg=${a.bg} total=${a.total}`);
   const b = run("read");
   check("다시 실행해도 배경색 유지", b.bg === "#123456", b.bg);
