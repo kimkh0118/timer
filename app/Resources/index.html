@@ -622,6 +622,9 @@ function toggle() {
 }
 function adjust(dir) {
   closeEdit(true); flashSel();
+  // 시간 단위로 줄이다가 1시간 아래가 되면 "0:"을 남기지 않고 바로 분 단위로 넘어가요
+  const toMin = () => { if (unit === "h" && leftMs() < 3600 * 1000) unit = "m"; };
+  if (dir < 0) toMin();
   const step = STEP[unit];
   if (running()) {
     const left = leftMs();
@@ -638,6 +641,7 @@ function adjust(dir) {
     remaining = next * 1000;
     S.total = fresh ? next : Math.max(next, Math.min(S.total + (next - cur), MAX_SEC));   // 일시정지 중엔 남은 시간만 바꿔요
   }
+  if (dir < 0) toMin();
   save(); render();
 }
 window.__nativeAlarm = () => done();   // 창이 가려져 있어도 정확한 시각에 끝내요
