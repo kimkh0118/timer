@@ -1,11 +1,13 @@
 // 구글 로그인(OpenID Connect, 서버에서 코드 교환). 외부 라이브러리 없이 동작해요.
-import { randomBytes } from "node:crypto";
+const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export const newId = () => b64url(crypto.getRandomValues(new Uint8Array(24)));
+const fromB64url = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), c => c.charCodeAt(0)));
 
-export const newId = () => randomBytes(24).toString("base64url");
-
-export function parseCookies(req) {
+// header: Cookie 헤더 문자열(또는 예전처럼 req 객체)
+export function parseCookies(header) {
+  if (header && typeof header === "object") header = header.headers?.cookie;
   const out = {};
-  for (const part of String(req.headers.cookie || "").split(";")) {
+  for (const part of String(header || "").split(";")) {
     const i = part.indexOf("=");
     if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
   }
@@ -33,7 +35,7 @@ export async function exchangeCode({ code, clientId, clientSecret, redirectUri, 
   });
   if (!res.ok) throw new Error("token " + res.status);
   const { id_token } = await res.json();
-  const claims = JSON.parse(Buffer.from(String(id_token).split(".")[1] || "", "base64url").toString("utf8"));
+  const claims = JSON.parse(fromB64url(String(id_token).split(".")[1] || ""));
   if (claims.aud !== clientId) throw new Error("aud");
   if (!["accounts.google.com", "https://accounts.google.com"].includes(claims.iss)) throw new Error("iss");
   if (!(claims.exp * 1000 > Date.now())) throw new Error("exp");

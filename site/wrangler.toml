@@ -1,0 +1,20 @@
+# Cloudflare Workers 배포 설정(무료 플랜). 배포: cd site && npx wrangler deploy
+name = "timer-apps"
+main = "worker.mjs"
+compatibility_date = "2026-11-01"
+
+# 이미지·CSS·JS는 정적 파일로 바로 내보내요(/static/... 주소는 worker가 연결).
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "timer-apps"
+database_id = "bea044fa-c46f-479c-9c6a-9d0010606c80"
+migrations_dir = "migrations"
+
+[vars]
+# 실제 주소. 내 도메인을 연결하면 여기를 바꿔요.
+BASE_URL = "https://timer-apps.kimkh0118.workers.dev"

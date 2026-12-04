@@ -1,7 +1,5 @@
 // 서버에서 완성된 HTML을 만들어요(검색엔진이 첫 응답만 읽어도 내용이 다 보이게).
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url);
-const Keys = require("../../app/Resources/shortcuts.js");
+import Keys from "../../app/Resources/shortcuts.js";
 
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const fmtSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
