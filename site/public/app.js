@@ -1,0 +1,52 @@
+// 사이트 보조 스크립트: 없어도 모든 내용·링크·양식은 동작해요(점진적 향상).
+(function () {
+  // 1) 방문자 운영체제를 찾아 그 버튼을 강조(다른 운영체제도 그대로 고를 수 있어요)
+  var ua = navigator.userAgent || "", plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+  var os = /Win/i.test(plat + ua) ? "windows" : /Mac/i.test(plat) && !/iPhone|iPad/.test(ua) ? "macos" : null;
+  document.querySelectorAll("[data-dl]").forEach(function (box) {
+    if (!os) return;
+    var mine = box.querySelector('[data-os="' + os + '"]');
+    if (!mine) return;
+    mine.classList.add("mine");
+    box.insertBefore(mine, box.firstChild);
+    var tag = document.createElement("p"); tag.className = "mine-tag"; tag.textContent = "지금 쓰는 컴퓨터에 맞는 파일";
+    mine.insertBefore(tag, mine.firstChild);
+  });
+  // 2) 단축키 표 탭
+  document.querySelectorAll("[data-tabs]").forEach(function (tabs) {
+    var show = function (name) {
+      tabs.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.tab === name)); });
+      document.querySelectorAll("[data-panel]").forEach(function (p) { p.hidden = p.dataset.panel !== name; });
+    };
+    tabs.addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) show(b.dataset.tab); });
+    show(os || "macos");
+  });
+  // 3) 제품 검색
+  var q = document.getElementById("q");
+  if (q) q.addEventListener("input", function () {
+    var t = q.value.trim().toLowerCase(), n = 0;
+    document.querySelectorAll("#cards .card").forEach(function (c) { var hit = !t || c.dataset.search.indexOf(t) >= 0; c.hidden = !hit; if (hit) n++; });
+    document.getElementById("empty").hidden = n > 0;
+  });
+  // 4) 오류 문의: 화면을 떠나지 않고 결과 표시
+  var f = document.getElementById("inq");
+  if (f) {
+    var osSel = f.querySelector("[name=os]"); if (os && !osSel.value) osSel.value = os;
+    var st = document.getElementById("inq-status");
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      f.querySelectorAll("[aria-invalid]").forEach(function (x) { x.removeAttribute("aria-invalid"); });
+      var btn = f.querySelector("button[type=submit]"); btn.disabled = true;
+      st.className = "status"; st.textContent = "보내는 중…";
+      var data = {}; new FormData(f).forEach(function (v, k) { data[k] = v; });
+      fetch(f.action, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data) })
+        .then(function (r) { return r.json().catch(function () { return { ok: false, message: "서버 응답을 읽지 못했어요." }; }); })
+        .then(function (j) {
+          st.className = "status " + (j.ok ? "ok" : "err"); st.textContent = j.message;
+          if (j.ok) f.reset(); else if (j.field) { var el = f.querySelector('[name="' + j.field + '"]'); if (el) { el.setAttribute("aria-invalid", "true"); el.focus(); } }
+        })
+        .catch(function () { st.className = "status err"; st.textContent = "인터넷 연결을 확인하고 다시 보내 주세요. (내용은 그대로 있어요)"; })
+        .then(function () { btn.disabled = false; });
+    });
+  }
+})();

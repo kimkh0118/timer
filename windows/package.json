@@ -1,7 +1,7 @@
 {
   "name": "timer",
   "productName": "Timer",
-  "version": "1.8.1",
+  "version": "2.0.0",
   "description": "작은 타이머 (윈도우판)",
   "author": "kimkh0118",
   "license": "UNLICENSED",
@@ -9,7 +9,7 @@
   "scripts": {
     "prepare-web": "node prepare-web.js",
     "start": "npm run prepare-web && electron .",
-    "dist": "npm run prepare-web && electron-builder --win nsis zip --x64 --arm64"
+    "dist": "npm run prepare-web && electron-builder --win nsis zip --x64 --arm64 --publish never && node finish-dist.js"
   },
   "devDependencies": {
     "electron": "33.2.1",
@@ -39,7 +39,12 @@
       "shortcutName": "타이머",
       "uninstallDisplayName": "타이머",
       "artifactName": "Timer-Setup-${arch}.${ext}"
-    }
+    },
+    "compression": "maximum",
+    "electronLanguages": [
+      "ko",
+      "en-US"
+    ]
   },
   "allowScripts": {
     "electron@33.2.1": true

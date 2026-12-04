@@ -1,0 +1,6 @@
+*
+!app/Resources/shortcuts.js
+!site/
+site/data/
+site/node_modules/
+site/test/

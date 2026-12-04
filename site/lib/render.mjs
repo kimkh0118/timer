@@ -1,0 +1,292 @@
+// 서버에서 완성된 HTML을 만들어요(검색엔진이 첫 응답만 읽어도 내용이 다 보이게).
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const Keys = require("../../app/Resources/shortcuts.js");
+
+export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export const fmtSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+const OS = { macos: "macOS", windows: "Windows" };
+
+function layout(ctx, { title, description, path, body, jsonLd, noindex }) {
+  const { site, base } = ctx;
+  const url = base + path;
+  return `<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<link rel="canonical" href="${esc(url)}">
+${noindex ? '<meta name="robots" content="noindex">' : ""}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="${esc(site.name)}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:url" content="${esc(url)}">
+<meta property="og:locale" content="ko_KR">
+<meta name="theme-color" content="#0e0d0b">
+<link rel="icon" href="/static/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/static/style.css?v=${ctx.assetV || 1}">
+${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>` : ""}
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/">${esc(site.name)}</a>
+  <nav aria-label="주요 메뉴"><a href="/">앱</a><a href="/support">오류 문의</a>${ctx.user ? `${ctx.user.admin ? `<a class="admin-link" href="/admin">관리</a>` : `<a href="/me/inquiries">내 문의</a>`}<form method="post" action="/logout" class="inline"><button class="linkish" type="submit" title="${esc(ctx.user.email)}">로그아웃</button></form>` : `<a class="login-btn" href="/login?next=${encodeURIComponent(ctx.path || "/")}">로그인</a>`}</nav>
+</div></header>
+<main id="main">${body}</main>
+<footer class="foot"><div class="wrap">
+  <p>${esc(site.name)} · ${esc(site.tagline)}</p>
+  <p><a href="/">제품</a> · <a href="/support">오류 문의</a> · <a href="https://github.com/${esc(site.repoOwner)}" rel="noopener">GitHub</a></p>
+</div></footer>
+<script src="/static/app.js?v=${ctx.assetV || 1}" defer></script>
+</body>
+</html>`;
+}
+
+const latest = p => p.releases[0];
+const primary = (r, os) => r && (r.files.find(f => f.os === os && f.primary) || r.files.find(f => f.os === os));
+const dl = (p, r, f) => `/download/${p.slug}/${r.version}/${f.id}`;
+
+const n = x => (x || 0).toLocaleString("ko-KR");
+const short = c => c >= 10000 ? (c / 10000).toFixed(c >= 100000 ? 0 : 1).replace(/\.0$/, "") + "만" : n(c);
+
+export function home(ctx, counts, ratings = {}) {
+  const { site, catalog } = ctx;
+  const tiles = catalog.products.map(p => {
+    const r = latest(p);
+    return `<li class="tile" data-search="${esc([p.name, p.nameEn, p.summary, ...(p.keywords || [])].join(" ").toLowerCase())}">
+  <a href="/products/${p.slug}">
+    <img class="appicon" src="${esc(p.icon)}" alt="" width="72" height="72" loading="lazy">
+    <span class="tile-body"><strong>${esc(p.name)}</strong><span class="sub">${esc(p.summary)}</span>
+    <span class="chips">${ratings[p.slug]?.count ? `<span>★ ${ratings[p.slug].avg}</span>` : ""}<span>${short(counts[p.slug])}회 받음</span>${r ? `<span>v${esc(r.version)}</span>` : ""}<span>${Object.keys(p.platforms).map(o => OS[o]).join(" · ")}</span></span></span>
+  </a>
+</li>`;
+  }).join("\n");
+  const body = `<section class="wrap home-head">
+  <p class="eyebrow">Small tools, quietly made</p>
+  <h1>${esc(site.tagline)}</h1>
+  <p class="lede">${esc(site.description)}</p>
+  <label class="search"><span class="sr">앱 검색</span><input id="q" type="search" placeholder="무엇을 찾고 있나요" autocomplete="off"></label>
+</section>
+<section class="wrap"><h2 class="shelf"><span>앱</span><span class="meta">${catalog.products.length}</span></h2><ul class="tiles" id="cards">${tiles}</ul><p id="empty" class="empty" hidden>찾는 앱이 없어요.</p></section>`;
+  return layout(ctx, {
+    title: `${site.name} — ${site.tagline}`, description: site.description, path: "/", body,
+    jsonLd: { "@context": "https://schema.org", "@type": "WebSite", name: site.name, url: ctx.base + "/" },
+  });
+}
+
+function installButtons(p, r) {
+  if (!r) return `<p class="meta">아직 배포된 버전이 없어요.</p>`;
+  return `<div class="install" data-dl>${Object.entries(p.platforms).map(([os, info]) => {
+    const f = primary(r, os); if (!f) return "";
+    const others = r.files.filter(x => x.os === os && x !== f);
+    return `<div class="dl-os" data-os="${os}">
+  <a class="btn" href="${dl(p, r, f)}">${OS[os]}용 다운로드</a>
+  <span class="meta">${fmtSize(f.size)} · ${esc(info.minOs)}</span>
+  ${others.map(o => `<a class="alt" href="${dl(p, r, o)}">${esc(o.kind)}</a>`).join("")}
+</div>`;
+  }).join("")}</div>`;
+}
+
+export function product(ctx, p, counts, rv = { summary: { count: 0, avg: null, dist: {} }, list: [], mine: null }) {
+  const r = latest(p);
+  const sizes = r ? Object.keys(p.platforms).map(os => primary(r, os)).filter(Boolean) : [];
+  const softwareLd = {
+    "@context": "https://schema.org", "@type": "SoftwareApplication",
+    name: p.name, alternateName: p.nameEn, description: p.description,
+    applicationCategory: p.category, operatingSystem: Object.values(p.platforms).map(x => x.label).join(", "),
+    url: `${ctx.base}/products/${p.slug}`, image: ctx.base + p.icon,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "KRW" },
+    ...(rv.summary.count ? { aggregateRating: { "@type": "AggregateRating", ratingValue: rv.summary.avg, ratingCount: rv.summary.count, bestRating: 5, worstRating: 1 } } : {}),
+    ...(r ? { softwareVersion: r.version, datePublished: r.date, downloadUrl: r.files.map(f => ctx.base + dl(p, r, f)), fileSize: fmtSize(sizes[0]?.size || r.files[0].size) } : {}),
+  };
+  const stat = (v, k) => `<div class="stat"><strong>${v}</strong><span>${k}</span></div>`;
+  const body = `<section class="wrap app-head">
+  <img class="appicon big" src="${esc(p.icon)}" alt="${esc(p.name)} 아이콘" width="112" height="112">
+  <div class="app-title">
+    <h1>${esc(p.name)}</h1>
+    <a class="dev" href="/">${esc(ctx.site.repoOwner)}</a>
+    <p class="tag">${esc(p.summary)}</p>
+  </div>
+</section>
+<section class="wrap">
+  <div class="stats">
+    ${stat(short(counts[p.slug]) + "회", "다운로드 요청 수")}
+    ${r ? stat("v" + esc(r.version), esc(r.date.replace(/-/g, "."))) : ""}
+    ${stat(sizes.map(f => fmtSize(f.size)).join(" / ") || "—", "크기 · macOS / Windows")}
+    ${stat(rv.summary.count ? `${rv.summary.avg}★` : "—", `<a href="#reviews">리뷰 ${n(rv.summary.count)}개</a>`)}
+  </div>
+  ${installButtons(p, r)}
+</section>
+<section class="wrap"><div class="shots">${p.screenshots.map(s => `<img src="${esc(s.src)}" alt="${esc(s.alt)}" width="${s.width}" height="${s.height}" loading="lazy">`).join("")}</div></section>
+<section class="wrap block"><h2>앱 정보</h2>
+  <p class="about">${esc(p.description)}</p>
+  <ul class="feats">${p.features.map((f, i) => `<li><span class="fi" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span><span><strong>${esc(f.title)}</strong><small>${esc(f.text)}</small></span></li>`).join("")}</ul>
+</section>
+${r && r.notes.length ? `<section class="wrap block"><h2>새로운 기능 <span class="meta">v${esc(r.version)} · ${esc(r.date)}</span></h2><ul class="notes">${r.notes.map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>` : ""}
+<section class="wrap block"><h2>더 알아보기</h2>
+  <a class="row-link" href="/products/${p.slug}/guide"><span><strong>사용 설명서 · 단축키</strong><small>처음 쓰는 법을 한눈에</small></span><span class="chev">›</span></a>
+  <details class="row-link"><summary><span><strong>설치 방법</strong><small>처음 열 때 경고가 뜨면</small></span><span class="chev">›</span></summary>
+    <div class="two">${Object.entries(p.install || {}).map(([os, steps]) => `<div><h3>${OS[os]}</h3><ol>${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>`).join("")}</div></details>
+  <details class="row-link"><summary><span><strong>이전 버전</strong><small>${p.releases.length}개 버전</small></span><span class="chev">›</span></summary>
+    <table class="tbl"><tbody>${p.releases.map(v => `<tr><td>v${esc(v.version)}<br><span class="meta">${esc(v.date)}</span></td><td>${v.files.map(f => `<a href="${dl(p, v, f)}">${OS[f.os]} · ${esc(f.name)}</a> <span class="meta">${fmtSize(f.size)}</span>`).join("<br>")}</td></tr>`).join("")}</tbody></table></details>
+  <a class="row-link" href="/support?product=${p.slug}"><span><strong>오류 문의</strong><small>문제가 있으면 알려 주세요</small></span><span class="chev">›</span></a>
+</section>
+${reviewsBlock(ctx, p, rv)}
+<section class="wrap block"><h2>정보</h2><dl class="info">
+  ${Object.entries(p.platforms).map(([os, i]) => `<div><dt>${OS[os]}</dt><dd>${esc(i.minOs)}<br><span class="meta">${esc(i.arch)}</span></dd></div>`).join("")}
+  <div><dt>확인한 환경</dt><dd>${Object.values(p.verified || {}).map(esc).join("<br>")}</dd></div>
+  ${r ? `<div><dt>릴리스 노트</dt><dd><a href="${esc(r.url)}" rel="noopener">GitHub</a></dd></div>` : ""}
+</dl></section>`;
+  return layout(ctx, {
+    title: `${p.name} 다운로드 (macOS·Windows) — ${ctx.site.name}`,
+    description: `${p.summary} 무료 다운로드${r ? ` v${r.version}` : ""}. macOS·Windows 설치 파일과 설치 방법.`,
+    path: `/products/${p.slug}`, body, jsonLd: softwareLd,
+  });
+}
+
+export function shortcutTable(os) {
+  const k = os === "macos" ? "mac" : "win";
+  return `<table class="tbl keys"><caption>${OS[os]} 단축키</caption><thead><tr><th scope="col">기능</th><th scope="col">단축키</th></tr></thead><tbody>
+${Keys.helpRows(k).map(r => `<tr><td>${esc(r.label)}</td><td>${r.keys.split(" · ").map(x => x.split(" → ").map(k => `<kbd>${esc(k)}</kbd>`).join(`<span class="then">→</span>`)).join(" ")}</td></tr>`).join("\n")}
+</tbody></table>
+<p class="meta">${esc(Keys.HELP[k].note)}</p>`;
+}
+
+export function guide(ctx, p) {
+  const g = p.guide || { intro: "", steps: [], faq: [] };
+  const body = `<section class="wrap app-head small">
+  <img class="appicon" src="${esc(p.icon)}" alt="" width="64" height="64">
+  <div class="app-title"><p class="crumb"><a href="/products/${p.slug}">${esc(p.name)}</a></p><h1>사용 설명서</h1></div>
+</section>
+<section class="wrap block"><h2>이렇게 써요</h2>
+<ol class="cards-steps">${g.steps.map(([t, x], i) => `<li><span class="num">${i + 1}</span><h3>${esc(t)}</h3><p>${esc(x)}</p></li>`).join("")}</ol></section>
+<section class="wrap block"><h2 id="shortcuts">단축키</h2>
+<div class="tabs" data-tabs><button type="button" data-tab="macos" aria-pressed="true">macOS</button><button type="button" data-tab="windows" aria-pressed="false">Windows</button></div>
+<div data-panel="macos">${shortcutTable("macos")}</div>
+<div data-panel="windows">${shortcutTable("windows")}</div></section>
+<section class="wrap block"><h2>자주 묻는 질문</h2>${g.faq.map(([q, a]) => `<details class="faq"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}</section>
+<section class="wrap block cta"><a class="btn" href="/products/${p.slug}">다운로드</a><a class="btn ghost" href="/support?product=${p.slug}">오류 문의</a></section>`;
+  return layout(ctx, {
+    title: `${p.name} 사용 설명서·단축키 — ${ctx.site.name}`,
+    description: `${p.name} 사용법: 시간 맞추기, 발표 위에 띄우기, 배경색, macOS·Windows 단축키 전체 표.`,
+    path: `/products/${p.slug}/guide`, body,
+    jsonLd: { "@context": "https://schema.org", "@type": "HowTo", name: `${p.name} 사용법`, step: g.steps.map(([t, x]) => ({ "@type": "HowToStep", name: t, text: x })) },
+  });
+}
+
+const stars = k => "★★★★★".slice(0, k) + "☆☆☆☆☆".slice(0, 5 - k);
+const maskName = n => { n = String(n || "사용자"); return n.length <= 1 ? n : n[0] + "*".repeat(Math.min(n.length - 1, 2)); };
+const day = t => String(t || "").slice(0, 10).replace(/-/g, ".");
+
+function reviewsBlock(ctx, p, rv) {
+  const { summary: s, list, mine } = rv;
+  const bars = [5, 4, 3, 2, 1].map(k => { const c = s.dist[k] || 0, w = s.count ? Math.round(c / s.count * 100) : 0; return `<div class="bar"><span>${k}</span><i><b style="width:${w}%"></b></i></div>`; }).join("");
+  const form = ctx.user ? `<form class="review-form" method="post" action="/products/${p.slug}/reviews">
+    <fieldset class="rate"><legend>${mine ? "내 리뷰 고치기" : "평가하기"}</legend>
+      ${[5, 4, 3, 2, 1].map(k => `<input type="radio" id="r${k}" name="rating" value="${k}"${mine?.rating === k ? " checked" : ""} required><label for="r${k}" title="${k}점">★</label>`).join("")}
+    </fieldset>
+    <textarea name="body" maxlength="1000" rows="3" placeholder="어땠는지 짧게 남겨 주세요 (선택)">${esc(mine?.body || "")}</textarea>
+    <div class="form-actions"><button class="btn" type="submit">${mine ? "고치기" : "올리기"}</button>${mine ? `<button class="btn ghost" type="submit" formaction="/products/${p.slug}/reviews/delete">지우기</button>` : ""}</div>
+  </form>` : `<a class="btn ghost" href="/login?next=${encodeURIComponent(`/products/${p.slug}#reviews`)}">로그인하고 리뷰 쓰기</a>`;
+  return `<section class="wrap block" id="reviews"><h2>평점 및 리뷰</h2>
+  <div class="rating-sum"><div class="big"><strong>${s.count ? s.avg : "—"}</strong><span class="stars" aria-label="5점 중 ${s.avg || 0}점">${stars(Math.round(s.avg || 0))}</span><span class="meta">리뷰 ${n(s.count)}개</span></div><div class="bars">${bars}</div></div>
+  ${form}
+  <ul class="reviews">${list.map(x => `<li><div class="rv-head"><span class="avatar" aria-hidden="true">${esc(maskName(x.name)[0])}</span><strong>${esc(maskName(x.name))}</strong></div>
+    <div class="rv-meta"><span class="stars small" aria-label="${x.rating}점">${stars(x.rating)}</span> <span class="meta">${day(x.updated_at)}${x.app_version ? ` · v${esc(x.app_version)}` : ""}</span></div>${x.body ? `<p>${esc(x.body)}</p>` : ""}</li>`).join("") || `<li class="meta">아직 리뷰가 없어요. 첫 리뷰를 남겨 주세요.</li>`}</ul>
+</section>`;
+}
+
+export function login(ctx, { next, devLogin, ready }) {
+  const body = `<section class="wrap login-box">
+  <h1>로그인</h1><p class="meta">로그인하면 오류 문의와 리뷰를 남길 수 있어요. 이름과 이메일만 받아요.</p>
+  ${ready ? `<a class="btn google" href="/login?go=1&next=${encodeURIComponent(next)}"><span class="g" aria-hidden="true">G</span> Google 계정으로 계속하기</a>` : `<p class="status err">구글 로그인이 아직 설정되지 않았어요. (GOOGLE_CLIENT_ID)</p>`}
+  ${devLogin ? `<form class="dev-login" action="/auth/dev"><input type="hidden" name="next" value="${esc(next)}"><p class="meta">개발용 로그인 (localhost 전용)</p><input name="email" type="email" placeholder="이메일" required><input name="name" placeholder="이름"><button class="btn ghost" type="submit">개발용으로 로그인</button></form>` : ""}
+</section>`;
+  return layout(ctx, { title: `로그인 — ${ctx.site.name}`, description: "로그인", path: "/login", body, noindex: true });
+}
+
+export function message(ctx, title, text, back = "/") {
+  return layout(ctx, { title: `${title} — ${ctx.site.name}`, description: title, path: "/message", noindex: true, body: `<section class="wrap login-box"><h1>${esc(title)}</h1><p>${esc(text)}</p><a class="btn ghost" href="${esc(back)}">돌아가기</a></section>` });
+}
+
+const STATUS = { new: "확인 중", answered: "답변 완료", closed: "닫힘" };
+function inquiryCard(i, admin) {
+  return `<li class="inq" id="inq-${i.id}">
+  <div class="inq-head"><span class="pill ${esc(i.status)}">${STATUS[i.status] || esc(i.status)}</span><strong>#${i.id} ${esc(i.title)}</strong><span class="meta">${day(i.created_at)}</span></div>
+  <p class="meta">${esc(i.product)} ${esc(i.app_version || "")} · ${OS[i.os] || esc(i.os)} ${esc(i.os_version || "")}${admin ? ` · ${esc(i.user_name || "")} &lt;${esc(i.user_email || i.contact || "비로그인")}&gt;` : ""}</p>
+  <p>${esc(i.description)}</p>${i.steps ? `<pre>${esc(i.steps)}</pre>` : ""}
+  ${admin ? `<form method="post" action="/admin/inquiries/${i.id}/reply" class="reply-form">
+    <textarea name="reply" rows="3" maxlength="4000" placeholder="답변 쓰기">${esc(i.reply || "")}</textarea>
+    <div class="form-actions"><select name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${(i.reply ? (i.status === "new" ? "answered" : i.status) : i.status) === k ? " selected" : ""}>${v}</option>`).join("")}</select><button class="btn" type="submit">답변 저장</button></div>
+  </form>` : i.reply ? `<div class="answer"><strong>개발자 답변</strong> <span class="meta">${day(i.replied_at)}</span><p>${esc(i.reply)}</p></div>` : ""}
+</li>`;
+}
+
+export function myInquiries(ctx, list) {
+  const body = `<section class="wrap prose"><h1>내 문의</h1>
+  <ul class="inqs">${list.map(i => inquiryCard(i, false)).join("") || `<li class="meta">보낸 문의가 없어요.</li>`}</ul>
+  <a class="btn" href="/support">새 문의</a></section>`;
+  return layout(ctx, { title: `내 문의 — ${ctx.site.name}`, description: "내 문의", path: "/me/inquiries", body, noindex: true });
+}
+
+export function support(ctx, q = {}) {
+  const { catalog } = ctx;
+  const sel = q.product || catalog.products[0]?.slug;
+  const body = `<section class="wrap prose">
+<h1>오류 문의</h1>
+<p class="lead">문제가 생겼나요? 남겨 주시면 확인하고 답변할게요.</p>
+${!ctx.user ? `<div class="login-box inline-box"><p>문의는 로그인한 뒤에 보낼 수 있어요.</p><a class="btn google" href="/login?next=${encodeURIComponent("/support" + (q.product ? "?product=" + q.product : ""))}"><span class="g" aria-hidden="true">G</span> Google 계정으로 로그인</a></div>` : `<p class="meta">${esc(ctx.user.name)} (${esc(ctx.user.email)}) 계정으로 보내요 · <a href="/me/inquiries">내 문의 보기</a></p>
+<form id="inq" class="form" method="post" action="/support" novalidate>
+  <div class="row"><label for="f-product">제품</label><select id="f-product" name="product" required>${catalog.products.map(p => `<option value="${p.slug}"${p.slug === sel ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>
+  <div class="row"><label for="f-version">앱 버전</label><input id="f-version" name="version" maxlength="20" placeholder="예: 1.8.1 (설정 화면 아래에 있어요)" value="${esc(q.version || "")}"></div>
+  <div class="row"><label for="f-os">운영체제</label><select id="f-os" name="os" required><option value="">선택</option><option value="macos">macOS</option><option value="windows">Windows</option></select></div>
+  <div class="row"><label for="f-osv">운영체제 버전 <span class="opt">(선택)</span></label><input id="f-osv" name="osVersion" maxlength="40" placeholder="예: macOS 15, Windows 11"></div>
+  <div class="row"><label for="f-title">무슨 문제인가요?</label><input id="f-title" name="title" required maxlength="120" placeholder="한 줄로 적어 주세요"></div>
+  <div class="row"><label for="f-desc">자세한 설명</label><textarea id="f-desc" name="description" required maxlength="4000" rows="5"></textarea></div>
+  <div class="row"><label for="f-steps">다시 생기게 하는 방법 <span class="opt">(선택)</span></label><textarea id="f-steps" name="steps" maxlength="4000" rows="4" placeholder="1. 앱을 켠다&#10;2. ..."></textarea></div>
+  <div class="hp" aria-hidden="true"><label for="f-web">비워 두세요</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
+  <p class="meta">답변은 '내 문의'에서 볼 수 있어요. 보낸 내용과 로그인한 계정(이름·이메일)만 문제 해결에 써요.</p>
+  <button class="btn" type="submit">보내기</button>
+  <p id="inq-status" class="status" role="status" aria-live="polite"></p>
+</form>`}
+</section>`;
+  return layout(ctx, { title: `오류 문의 — ${ctx.site.name}`, description: "앱 사용 중 생긴 문제를 알려 주세요. 제품, 버전, 운영체제와 재현 방법을 남기면 확인해서 고쳐요.", path: "/support", body });
+}
+
+export function supportResult(ctx, ok, msg) {
+  const body = `<section class="wrap prose"><h1>${ok ? "문의를 받았어요" : "보내지 못했어요"}</h1><p class="status ${ok ? "ok" : "err"}" role="status">${esc(msg)}</p><p><a class="btn ghost" href="/support">돌아가기</a></p></section>`;
+  return layout(ctx, { title: `오류 문의 — ${ctx.site.name}`, description: "오류 문의 결과", path: "/support", body, noindex: true });
+}
+
+function statsBody(ctx, s) {
+  return ctx.catalog.products.map(p => {
+    const rows = s.rows.filter(r => r.product === p.slug);
+    const byOs = s.byOs.filter(r => r.product === p.slug);
+    const total = s.total.find(r => r.product === p.slug)?.count || 0;
+    return `<h2>${esc(p.name)} <span class="meta">다운로드 요청 수 총 ${n(total)}회</span></h2>
+<div class="stats">${byOs.map(r => `<div class="stat"><strong>${n(r.count)}</strong><span>${OS[r.os] || esc(r.os)}</span></div>`).join("") || `<div class="stat"><strong>0</strong><span>아직 없어요</span></div>`}</div>
+${rows.length ? `<table class="tbl"><thead><tr><th scope="col">버전</th><th scope="col">운영체제</th><th scope="col">파일</th><th scope="col">요청 수</th><th scope="col">마지막</th></tr></thead><tbody>${rows.map(r => `<tr><td>v${esc(r.version)}</td><td>${OS[r.os] || esc(r.os)}</td><td>${esc(r.file)}</td><td>${n(r.count)}</td><td class="meta">${day(r.last_at)}</td></tr>`).join("")}</tbody></table>` : ""}`;
+  }).join("") + `<p class="meta">로봇·미리 불러오기·잘못된 주소는 세지 않아요. 파일은 GitHub에서 받기 때문에 '다운로드 요청 수'예요. JSON: <a href="/api/stats">/api/stats</a></p>`;
+}
+
+export function admin(ctx, { stats, inquiries, reviews, tab }) {
+  const open = inquiries.filter(i => i.status === "new").length;
+  const tabs = [["inquiries", `오류 문의${open ? ` <span class="badge">${open}</span>` : ""}`], ["stats", "다운로드 통계"], ["reviews", "평점"]];
+  const panel = tab === "stats" ? statsBody(ctx, stats)
+    : tab === "reviews" ? `<div class="stats">${reviews.map(r => `<div class="stat"><strong>${r.count ? r.avg + "★" : "—"}</strong><span><a href="/products/${r.slug}#reviews">${esc(r.name)} · 리뷰 ${n(r.count)}개</a></span></div>`).join("")}</div>`
+    : `<ul class="inqs">${inquiries.map(i => inquiryCard(i, true)).join("") || `<li class="meta">문의가 없어요.</li>`}</ul>`;
+  const body = `<section class="wrap prose wide"><h1>관리</h1>
+<nav class="tabs" aria-label="관리 메뉴">${tabs.map(([k, v]) => `<a href="/admin?tab=${k}" aria-current="${k === tab ? "page" : "false"}">${v}</a>`).join("")}</nav>
+${panel}</section>`;
+  return layout(ctx, { title: "관리", description: "관리자", path: "/admin", body, noindex: true });
+}
+
+export function notFound(ctx) {
+  return layout(ctx, { title: `페이지가 없어요 — ${ctx.site.name}`, description: "찾는 페이지가 없어요.", path: "/404", noindex: true, body: `<section class="wrap prose"><h1>페이지가 없어요</h1><p><a class="btn" href="/">제품 목록으로</a></p></section>` });
+}

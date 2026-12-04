@@ -1,0 +1,33 @@
+# 배포 사이트(site/)를 Fly.io에 올리는 설정. 데이터(다운로드 수·문의·리뷰·로그인)는 /data 디스크에 저장돼요.
+app = "timer-apps-site"
+primary_region = "nrt"   # 도쿄(한국에서 가장 가까운 곳)
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  BASE_URL = "https://timer-apps-site.fly.dev"
+  DATA_DIR = "/data"
+  PORT = "8080"
+
+[mounts]
+  source = "site_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+    method = "GET"
+    path = "/"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

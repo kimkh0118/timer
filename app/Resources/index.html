@@ -5,15 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>타이머</title>
 <style>
-  :root { --bg:transparent; --fg:#f5f5f7; --dim:rgba(245,245,247,.6); --soft:rgba(255,255,255,.1); --line:rgba(255,255,255,.16); --accent:#e0262c; }
-  body.light { --fg:#1d1d1f; --dim:rgba(29,29,31,.6); --soft:rgba(0,0,0,.07); --line:rgba(0,0,0,.14); }
+  :root { --bg:transparent; --fg:#f5f5f7; --dim:rgba(245,245,247,.6); --soft:rgba(255,255,255,.12); --line:rgba(255,255,255,.2); --accent:#e0262c; --focus:#ffffff; }
+  body.light { --fg:#1d1d1f; --dim:rgba(29,29,31,.66); --soft:rgba(0,0,0,.08); --line:rgba(0,0,0,.18); --focus:#1d1d1f; }
   * { box-sizing:border-box; margin:0; }
   html,body { height:100%; overflow:hidden; }
   body { background:var(--bg); color:var(--fg); font:14px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif; user-select:none; -webkit-user-select:none; transition:background .25s, color .25s; }
   button { font:inherit; color:inherit; border:0; background:var(--soft); cursor:pointer; }
   button:hover { filter:brightness(1.15); }
   button:active { transform:scale(.96); }
-  button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  /* 어떤 배경색에서도 보이게: 글자색과 같은 색 테두리 + 바깥 그림자 */
+  button:focus-visible, input:focus-visible, select:focus-visible, .time:focus-visible { outline:2px solid var(--focus); outline-offset:2px; box-shadow:0 0 0 4px rgba(224,38,44,.55); }
+  .sheet button:focus-visible, .sheet input:focus-visible, .sheet select:focus-visible { outline-color:#fff; }
 
   .tools { position:fixed; top:8px; right:10px; display:flex; gap:6px; z-index:5; }
   .tool { width:30px; height:30px; border-radius:9px; display:grid; place-items:center; }
@@ -28,9 +30,14 @@
   #time { border-radius:12px; padding:0 4px; }
   #time .u { display:inline-block; cursor:pointer; border-radius:10px; padding:0 4px; line-height:.86; transition:background .15s; }
   #time .u:hover { background:var(--soft); }
-  #time .u.sel { background:var(--soft); }
+  #time .u.sel, #miniTime .u.sel { background:var(--soft); }
+  #time .u, #miniTime .u { transition:background .25s; }
+  #miniTime .u { display:inline-block; border-radius:7px; padding:0 2px; line-height:.9; }
   #time .u[hidden], #time .c[hidden] { display:none; }
-  .time.edit { width:6.4ch; padding:0 6px; border:0; border-radius:12px; background:var(--soft); color:var(--fg); font-family:inherit; outline:2px solid var(--accent); }
+  .time.edit { padding:0 4px; border:0; border-radius:12px; background:var(--soft); color:var(--fg); font-family:inherit; outline:none; caret-color:transparent; box-shadow:inset 0 -3px 0 var(--accent); }
+  .time.edit::selection { background:transparent; }
+  body.timeedit .adj { display:none; }   /* 시간 입력 중에는 −/+ 를 숨겨서 칸이 넉넉해요 */
+  .time.edit.fresh { color:var(--dim); }   /* 아직 아무 숫자도 안 친 상태 */
   .time.edit[hidden] { display:none; }
   .time.warn { color:var(--accent); }
   .time.done { color:var(--accent); animation:blink 1s steps(2) infinite; }
@@ -39,37 +46,104 @@
   .bar i { display:block; height:100%; width:100%; background:var(--accent); transition:width .2s linear; }
   .ctrl { display:flex; gap:10px; }
   .ctrl button { height:44px; padding:0 22px; border-radius:999px; font-weight:600; }
-  .play { background:var(--accent) !important; color:#fff; min-width:110px; }
+  .play { background:var(--accent) !important; color:#fff; min-width:110px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.18); }
 
-  /* 설정 */
-  .sheet { position:fixed; top:44px; right:10px; width:min(300px,calc(100vw - 20px)); max-height:calc(100vh - 54px); overflow-y:auto; padding:16px; border-radius:14px; background:rgba(30,30,32,.96); color:#f5f5f7; box-shadow:0 10px 30px rgba(0,0,0,.35); display:flex; flex-direction:column; gap:12px; z-index:6; }
+  /* 설정 — 묶음(그룹) 단위로 정리 */
+  .sheet { position:fixed; top:44px; right:10px; width:min(304px,calc(100vw - 20px)); max-height:calc(100vh - 54px); overflow-y:auto; padding:10px 12px 12px; border-radius:16px;
+    background:rgba(28,28,30,.9); -webkit-backdrop-filter:blur(30px) saturate(1.6); backdrop-filter:blur(30px) saturate(1.6);
+    color:#f5f5f7; box-shadow:0 0 0 .5px rgba(255,255,255,.14) inset,0 18px 40px rgba(0,0,0,.45); display:flex; flex-direction:column; gap:10px; z-index:6; scrollbar-width:none; }
+  .sheet::-webkit-scrollbar { display:none; }
   .sheet[hidden] { display:none; }
-  .sheet h3 { font-size:12px; font-weight:600; color:rgba(245,245,247,.6); }
-  .swatches { display:flex; flex-wrap:wrap; gap:7px; }
-  .sw { width:26px; height:26px; border-radius:50%; box-shadow:inset 0 0 0 1px rgba(255,255,255,.25); }
-  .sw[aria-pressed="true"] { box-shadow:0 0 0 2px #fff; }
-  .sw.glass { background:linear-gradient(135deg,rgba(255,255,255,.35),rgba(255,255,255,.05)); }
-  .sw input { width:100%; height:100%; opacity:0; cursor:pointer; }
-  .sw.custom { background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red); }
-  .sheet label { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .seg button[hidden] { display:none; }
+  .seg { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; padding:2px; border-radius:9px; background:rgba(255,255,255,.08); position:sticky; top:-10px; z-index:2; }
+  .seg button { height:26px; border-radius:7px; background:transparent; color:rgba(245,245,247,.7); font-size:12px; font-weight:600; }
+  .seg button[aria-selected="true"] { background:rgba(255,255,255,.18); color:#fff; box-shadow:0 1px 2px rgba(0,0,0,.3); }
+  .seg button:active { transform:none; }
+  .sheet h3 { font-size:11px; font-weight:600; letter-spacing:.02em; color:rgba(245,245,247,.5); padding:4px 4px 0; }
+  .group { background:rgba(255,255,255,.06); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:10px; }
+  .group.list { padding:0 12px; gap:0; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:38px; font-size:13px; }
+  .group.list .row + .row { border-top:.5px solid rgba(255,255,255,.1); }
+  .swatches { display:grid; grid-template-columns:repeat(10,1fr); gap:6px; }
+  .sw { aspect-ratio:1; width:100%; border-radius:50%; box-shadow:inset 0 0 0 1px rgba(255,255,255,.22); padding:0; }
+  .sw[aria-pressed="true"] { box-shadow:0 0 0 2px rgba(28,28,30,1),0 0 0 3.5px #fff; }
+  .fgdots { display:flex; gap:10px; }
+  .fgdots .sw { width:22px; }
+  .picker { display:flex; flex-direction:column; gap:10px; }
+  .add-color { width:100%; margin-top:8px; padding:9px; border-radius:9px; background:rgba(255,255,255,.12); font-weight:600; }
+  .add-color:hover { background:rgba(255,255,255,.18); }
+  .sw { position:relative; }
+  .h3row { display:flex; align-items:center; justify-content:space-between; }
+  .editbtn { font-size:11px; font-weight:600; color:#0a84ff; padding:3px 6px; border-radius:6px; }
+  .editbtn[aria-pressed="true"] { color:#fff; background:#0a84ff; }
+  /* 편집 중: 내 색이 살짝 흔들리고 왼쪽 위에 빨간 −가 생겨요(아이폰 홈 화면처럼). 기본 색은 흐리게. */
+  /* 편집 중에 지울 수 있는 색 위에 마우스를 올리면 동그라미가 ×로 바뀌어요. */
+  .sw .del { position:absolute; inset:0; border-radius:50%; background:#ff3b30; color:#fff; font:600 15px/1 -apple-system,sans-serif; display:none; align-items:center; justify-content:center; }
+  .editing .sw.mine:hover .del, .editing .sw.mine:focus-visible .del { display:flex; }
+  .editing .sw.mine { animation:jiggle .28s ease-in-out infinite alternate; }
+  .editing .sw.mine:nth-child(2n) { animation-delay:-.14s; }
+  .editing .sw:not(.mine) { opacity:.35; pointer-events:none; }
+  @keyframes jiggle { from { transform:rotate(-4deg); } to { transform:rotate(4deg); } }
+  @media (prefers-reduced-motion:reduce) { .editing .sw.mine { animation:none; } }
+  .undo { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:6px 2px 0; padding:7px 10px; border-radius:9px; background:rgba(255,255,255,.1); font-size:12px; }
+  .undo[hidden] { display:none; }
+  .undo button { color:#0a84ff; font-weight:600; font-size:12px; }
+  .sw.rainbow { background:conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00); }
+  .sw.glass { background:linear-gradient(135deg,rgba(255,255,255,.5),rgba(255,255,255,.06) 60%),rgba(120,120,128,.35); }
+  /* 색 고르기 판: 위아래 = 밝기, 좌우 = 진하기 */
+  .sv { position:relative; height:118px; border-radius:9px; cursor:crosshair; touch-action:none;
+    background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),var(--hue,#f00); box-shadow:inset 0 0 0 1px rgba(255,255,255,.12); }
+  .strip { position:relative; height:14px; border-radius:7px; cursor:pointer; touch-action:none; }
+  .hue { background:linear-gradient(to right,#f00,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00); }
+  .alpha { background:linear-gradient(to right,transparent,var(--solid,#fff)),repeating-conic-gradient(rgba(255,255,255,.28) 0 25%,rgba(255,255,255,.08) 0 50%) 0 0/10px 10px; }
+  .knob { position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; border-radius:50%; border:2.5px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.4); pointer-events:none; }
+  .strip .knob { top:50%; }
+  .sv:focus-visible, .strip:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  .alpha-row { display:flex; align-items:center; gap:10px; font-size:12px; color:rgba(245,245,247,.75); }
+  .alpha-row .strip { flex:1; }
+  .alpha-row output { min-width:3.5ch; text-align:right; font-variant-numeric:tabular-nums; }
+  .bgrow { display:flex; align-items:center; gap:6px; }
+  .icon-btn { width:30px; height:30px; flex:none; border-radius:8px; display:grid; place-items:center; background:rgba(255,255,255,.1) !important; color:#f5f5f7; }
+  .icon-btn svg { width:15px; height:15px; }
+  .hex { flex:1; min-width:0; background:rgba(0,0,0,.25); color:#f5f5f7; border:1px solid rgba(255,255,255,.12); border-radius:8px; height:30px; padding:0 9px; font:13px ui-monospace,Menlo,monospace; text-transform:uppercase; }
+  .hex[aria-invalid="true"] { border-color:#ff6b6b; }
+  .bgprev { width:30px; height:30px; flex:none; border-radius:8px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.25); }
+  .small { min-height:30px; padding:0 10px; border-radius:8px; background:rgba(255,255,255,.1) !important; color:#f5f5f7; font-size:12px; flex:none; }
+  .note.err { color:#ff8a8a; }
+  /* 단축키 */
+  .keys { width:100%; border-collapse:collapse; font-size:12.5px; }
+  .keys thead { display:none; }
+  .keys td { padding:8px 0; border-top:.5px solid rgba(255,255,255,.1); vertical-align:middle; }
+  .keys tr:first-child td { border-top:0; }
+  .keys td:last-child { text-align:right; white-space:nowrap; padding-left:10px; }
+  .keys kbd { display:inline-block; min-width:22px; padding:2px 7px; border-radius:6px; background:rgba(255,255,255,.12); box-shadow:inset 0 -1px 0 rgba(0,0,0,.35); font:600 12px -apple-system,system-ui,sans-serif; text-align:center; }
+  .keys .off { color:#ff8a8a; font-size:11px; display:block; margin-top:3px; }
+  .view { display:flex; flex-direction:column; gap:10px; }
+  .view[hidden] { display:none; }
+  .sheet label.row { cursor:pointer; }
   .mysounds { list-style:none; padding:0; display:flex; flex-direction:column; gap:4px; }
   .mysounds:empty { display:none; }
   .mysounds li { display:flex; align-items:center; gap:6px; background:rgba(255,255,255,.06); border-radius:8px; padding:4px 4px 4px 10px; }
   .mysounds li span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
   .mysounds li button { width:26px; height:26px; border-radius:6px; background:rgba(255,255,255,.1); color:#f5f5f7; font-size:12px; }
-  .add-sound { min-height:32px; border-radius:8px; background:rgba(255,255,255,.12) !important; color:#f5f5f7; border:1px dashed rgba(255,255,255,.3) !important; }
-  .note { font-size:11px; color:rgba(245,245,247,.6); }
+  .add-sound { min-height:32px; border-radius:8px; background:transparent !important; color:rgba(245,245,247,.85); border:1px dashed rgba(255,255,255,.25) !important; font-size:12.5px; }
+  .note { font-size:11px; color:rgba(245,245,247,.6); padding:0 4px; }
   .note:empty { display:none; }
-  .volume-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  #volValue { font-variant-numeric:tabular-nums; min-width:4ch; text-align:right; }
-  .sound-actions { display:flex; gap:8px; }
-  .sound-actions button { flex:1; min-height:32px; border-radius:8px; background:rgba(255,255,255,.12); color:#f5f5f7; }
+  .vol-row { display:flex; align-items:center; gap:8px; }
+  .vol-row input { flex:1; }
+  #volValue { font-variant-numeric:tabular-nums; min-width:4ch; text-align:right; font-size:12px; color:rgba(245,245,247,.75); }
+  .sound-actions { display:flex; gap:6px; }
+  .sound-actions button { flex:1; min-height:30px; border-radius:8px; background:rgba(255,255,255,.1); color:#f5f5f7; font-size:12px; }
   .sound-actions button[aria-pressed="true"] { background:#e0262c; }
-  .sheet input[type=range] { width:100%; min-height:24px; accent-color:var(--accent); }
-  .sheet select { background:rgba(255,255,255,.1); color:#f5f5f7; border:1px solid rgba(255,255,255,.16); border-radius:7px; padding:3px 6px; font:inherit; }
+  .sheet input[type=range] { width:100%; min-height:22px; accent-color:var(--accent); }
+  .sheet input[type=checkbox] { appearance:none; -webkit-appearance:none; width:34px; height:20px; border-radius:10px; background:rgba(255,255,255,.18); position:relative; cursor:pointer; transition:background .2s; flex:none; }
+  .sheet input[type=checkbox]::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.4); transition:transform .2s; }
+  .sheet input[type=checkbox]:checked { background:#34c759; }
+  .sheet input[type=checkbox]:checked::after { transform:translateX(14px); }
+  .sheet select { max-width:150px; background:rgba(0,0,0,.25); color:#f5f5f7; border:1px solid rgba(255,255,255,.12); border-radius:7px; padding:4px 6px; font:inherit; font-size:12.5px; }
 
   /* 엔딩 크레딧 버튼 (설정 맨 아래) */
-  .ver { align-self:stretch; margin-top:6px; padding:7px 0; border-radius:8px; background:rgba(255,255,255,.06) !important; color:rgba(245,245,247,.5); font-size:12px; letter-spacing:.08em; }
+  .ver { align-self:center; padding:6px 12px; border-radius:8px; background:transparent !important; color:rgba(245,245,247,.4); font-size:11px; letter-spacing:.06em; }
   .ver:hover { color:#f5f5f7; background:rgba(255,255,255,.12) !important; }
 
   /* 새 버전 알림 */
@@ -102,30 +176,73 @@
   </button>
 </div>
 
-<div class="sheet" id="sheet" hidden>
-  <h3>배경색</h3>
-  <div class="swatches" id="swatches"></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-label="설정">
+ <div class="seg" role="tablist" aria-label="설정 화면">
+  <button role="tab" id="tabSettings" aria-selected="true" aria-controls="settingsView">설정</button>
+  <button role="tab" id="tabColor" hidden aria-selected="false" aria-controls="colorView">색상</button>
+  <button role="tab" id="helpBtn" aria-selected="false" aria-controls="helpView">단축키</button>
+ </div>
+ <div class="view" id="settingsView" role="tabpanel">
+  <div class="h3row"><h3 id="bgTitle">배경</h3><span><button class="editbtn" id="restorePresets" hidden>색상 초기화</button><button class="editbtn" id="editColors" hidden aria-pressed="false">편집</button></span></div>
+  <div class="group">
+   <div class="swatches" id="swatches" role="group" aria-labelledby="bgTitle"></div>
+  </div>
+  <div class="undo" id="undoBar" hidden role="status"><span id="undoText"></span><button id="undoBtn">되돌리기</button></div>
+  <p class="note" id="bgMsg" aria-live="polite"></p>
+  <div class="group"><div class="row">글자 색
+   <div class="fgdots" id="fgSeg" role="radiogroup" aria-label="글자 색">
+    <button class="sw" data-fg="white" role="radio" aria-checked="false" aria-pressed="false" style="background:#fff" title="흰색" aria-label="흰색 글자"></button>
+    <button class="sw" data-fg="black" role="radio" aria-checked="false" aria-pressed="false" style="background:#1d1d1f" title="검은색" aria-label="검은색 글자"></button>
+   </div></div></div>
   <h3>소리</h3>
-  <div class="volume-head"><label for="vol">소리 크기</label><output id="volValue" for="vol">80%</output></div>
-  <input type="range" id="vol" min="0" max="100" step="1" aria-label="소리 크기">
-  <div class="sound-actions"><button id="mute" aria-pressed="false">음소거</button><button id="preview">미리 듣기</button></div>
-  <label>끝날 때 <select id="sound"></select></label>
-  <label>마지막 5초 소리 <input type="checkbox" id="tick"></label>
-  <label>5초 소리 종류 <select id="tickSound"></select></label>
-  <label>끌 때까지 울리기 <input type="checkbox" id="loop"></label>
+  <div class="group">
+   <div class="vol-row"><label for="vol" class="sr-only" style="font-size:12px;color:rgba(245,245,247,.75)">크기</label><input type="range" id="vol" min="0" max="100" step="1" aria-label="소리 크기"><output id="volValue" for="vol">80%</output></div>
+   <div class="sound-actions"><button id="mute" aria-pressed="false">음소거</button><button id="preview">미리 듣기</button></div>
+  </div>
+  <div class="group list">
+   <label class="row">끝날 때 <select id="sound"></select></label>
+   <label class="row">끌 때까지 울리기 <input type="checkbox" id="loop"></label>
+   <label class="row">마지막 5초 소리 <input type="checkbox" id="tick"></label>
+   <label class="row">5초 소리 종류 <select id="tickSound"></select></label>
+  </div>
   <h3>내 소리</h3>
   <ul class="mysounds" id="mySounds"></ul>
-  <button class="add-sound" id="addSound">＋ 내 소리 추가하기</button>
+  <button class="add-sound" id="addSound">＋ 소리 파일 추가</button>
   <input type="file" id="filePick" accept="audio/*,.mp3,.wav,.m4a,.aac,.aiff,.caf" hidden>
   <p class="note" id="fileNote"></p>
-  <button class="ver" id="verBtn" title="엔딩 크레딧 보기">🎬 엔딩 크레딧</button>
+  <button class="ver" id="verBtn" title="엔딩 크레딧 보기">엔딩 크레딧</button>
+ </div>
+<div class="view" id="colorView" role="tabpanel" hidden>
+  <h3>색 고르기</h3>
+  <div class="group">
+   <div class="picker" id="picker">
+   <div class="sv" id="sv" tabindex="0" role="slider" aria-label="색의 진하기와 밝기" aria-valuetext=""><i class="knob" id="svKnob"></i></div>
+   <div class="strip hue" id="hue" tabindex="0" role="slider" aria-label="색상" aria-valuemin="0" aria-valuemax="360"><i class="knob" id="hueKnob"></i></div>
+   <div class="alpha-row"><span>투명도</span><div class="strip alpha" id="alpha" tabindex="0" role="slider" aria-label="투명도" aria-valuemin="30" aria-valuemax="100"><i class="knob" id="alphaKnob"></i></div><output id="alphaVal">0%</output></div>
+   <div class="bgrow">
+    <button class="icon-btn" id="eyedrop" title="화면에서 색 가져오기 (스포이드)" aria-label="화면에서 색 가져오기">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg>
+    </button>
+    <span class="bgprev" id="bgPrev" aria-hidden="true"></span>
+    <input id="bgHex" class="hex" maxlength="7" spellcheck="false" autocomplete="off" placeholder="#1E90FF" aria-label="배경색 HEX 코드" aria-describedby="bgMsg">
+        <button class="small" id="bgReset" title="기본(유리) 배경으로">기본값</button>
+   </div>
+   </div>
+  </div>
+  <p class="note" id="pickMsg" aria-live="polite"></p>
+  <button class="add-color" id="addColor">+ 내 색에 추가</button>
+ </div>
+ <div class="view" id="helpView" role="tabpanel" hidden>
+  <div class="group list"><table class="keys"><thead><tr><th>기능</th><th>단축키</th></tr></thead><tbody id="keyRows"></tbody></table></div>
+  <p class="note" id="keyNote"></p>
+ </div>
 </div>
 
 
 <main class="app">
   <div class="clock">
     <button class="adj" id="minus" title="1분 빼기" aria-label="1분 빼기">−</button>
-    <div class="time" id="time" tabindex="0" title="분·초를 눌러 −/+ 단위 선택 · 두 번 눌러 직접 입력" aria-label="남은 시간"><span class="u" id="th" data-u="m" hidden></span><span class="c" id="tc" hidden>:</span><span class="u" id="tm" data-u="m">05</span>:<span class="u" id="ts" data-u="s">00</span></div>
+    <div class="time" id="time" tabindex="0" title="분·초를 눌러 −/+ 단위 선택 · 두 번 눌러 직접 입력" aria-label="남은 시간"><span class="u" id="th" data-u="h" hidden></span><span class="c" id="tc" hidden>:</span><span class="u" id="tm" data-u="m">05</span>:<span class="u" id="ts" data-u="s">00</span></div>
     <input class="time edit" id="timeEdit" inputmode="numeric" maxlength="8" autocomplete="off" spellcheck="false" aria-label="시간 입력 (분:초)" hidden>
     <button class="adj" id="plus" title="1분 더하기" aria-label="1분 더하기">+</button>
   </div>
@@ -139,7 +256,7 @@
 <button class="update" id="update" hidden></button>
 
 <div class="mini">
-  <div class="time" id="miniTime">05:00</div>
+  <div class="time" id="miniTime"><span class="u" id="mh" hidden></span><span id="mhc" hidden>:</span><span class="u" id="mm">05</span>:<span class="u" id="ms">00</span></div>
   <div class="mini-btns">
     <button class="tool" id="miniPlay" title="시작/일시정지" aria-label="시작/일시정지">▶</button>
     <button class="tool" id="miniPin" title="항상 위에 고정" aria-label="항상 위에 고정" aria-pressed="false">
@@ -152,33 +269,39 @@
   <i class="mini-bar" id="miniBar"></i>
 </div>
 
+<script src="shortcuts.js"></script>
+<script src="core.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const send = (type, extra = {}) => { try { window.webkit.messageHandlers.tm.postMessage({ type, ...extra }); } catch (e) {} };
 // 맥 기본 소리(윈도우판에는 없어서 숨겨요)
 const SYS = window.__WINDOWS__ ? [] : ["Glass","Hero","Ping","Purr","Submarine","Funk","Blow","Bottle","Frog","Pop","Tink"];
-const MAX_SEC = 999 * 60 + 59;
-const COLORS = ["glass", "#1d1d1f", "#ffffff", "#ffc943", "#ff8577", "#ffa3e5", "#9747ff", "#5eb5ff", "#66d575"];
+const Core = window.TimerCore, Keys = window.TimerShortcuts;
+const MAX_SEC = Core.MAX_SEC;
+const COLORS = Core.PRESETS;
 
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem("timer2") || "{}"); } catch (e) {}
-const S = Object.assign({ total: 300, onTop: false, sound: "rattle", tickSound: "figjam", vol: 0.8, loop: false, tick: true, muted: false, bg: "glass" }, saved);
-S.onTop = false;   // 켤 때는 항상 고정이 풀린 상태로 시작해요
-if (!saved.v2) { S.sound = "rattle"; S.v2 = true; }
-// 이번 업데이트부터 피그잼 원본 소리를 기본으로 사용합니다.
-if (!saved.figmaAudioV1) { S.sound = "figjam"; S.figmaAudioV1 = true; }
-S.vol = Number.isFinite(Number(S.vol)) ? Math.max(0, Math.min(1, Number(S.vol))) : 0.8;
+const S = Core.loadSettings(saved);   // 예전 버전 설정도 여기서 지금 형식으로 맞춰요
 const save = () => { try { localStorage.setItem("timer2", JSON.stringify(S)); } catch (e) {} };
-S.total = Math.max(1, Math.min(Math.round(Number(S.total)) || 300, MAX_SEC));
 let updating = false;
-let unit = "m";   // −/+ 단위: "m" 분, "s" 초
+let unit = "m";   // −/+ 단위: "h" 시, "m" 분(기본), "s" 초
+// 단위 표시(회색 배경): 바꾸거나 −/+ 할 때 나타나고, 2초 동안 손대지 않으면 저절로 사라져요.
+let selShown = false, selTimer = null;
+function flashSel() { selShown = true; clearTimeout(selTimer); selTimer = setTimeout(() => { selShown = false; render(); }, 2000); }
+const UNITS = ["h", "m", "s"], STEP = { h: 3600, m: 60, s: 1 }, UNIT_NAME = { h: "1시간", m: "1분", s: "1초" };
 let remaining = S.total * 1000, endAt = null, ticker = null, finished = false, lastTickSec = null, lastBadge;
 
 // ───── 소리 ─────
 const figjamCountdown = new Audio("figjam-countdown.wav");
 const figjamEnd = new Audio("figjam-end.wav");
 const media = [figjamCountdown, figjamEnd];
-media.forEach(a => { a.preload = "auto"; });
+// 켤 때는 소리 파일을 읽지 않고, 타이머를 시작할 때 미리 읽어 둬요(켜는 속도를 위해).
+media.forEach(a => { a.preload = "none"; });
+function warmSounds() {
+  media.forEach(a => { if (a.preload !== "auto") { a.preload = "auto"; try { a.load(); } catch (e) {} } });
+  [S.sound, S.tickSound].filter(isMine).forEach(v => decodeMine(mineId(v)));
+}
 const sources = new Set();
 let volumePreviewSource = null;
 let volumePreviewStopTimer = null;
@@ -188,7 +311,12 @@ let countdownPlaying = false;
 let previewTimer = null, previewTicks = [];
 function stopCountdown() {
   figjamCountdown.pause(); figjamCountdown.currentTime = 0; countdownPlaying = false;
+  stopMineTick();
 }
+// 내 소리를 5초 소리로 쓰면: 1초마다 새로 틀고, 앞 소리는 끊어요(긴 파일이 겹쳐 울리지 않게).
+// 멈춤·초기화 때도 바로 꺼져요.
+let mineTickSrc = null;
+function stopMineTick() { if (mineTickSrc) { try { mineTickSrc.stop(); } catch (e) {} mineTickSrc = null; } }
 function stopSources() {
   sources.forEach(src => { try { src.stop(); } catch (e) {} }); sources.clear();
 }
@@ -352,7 +480,15 @@ async function decodeMine(id) {
 function playBuf(buf) { if (!buf) return 0; const c = audio(), src = trackSource(c.createBufferSource()); src.buffer = buf; src.connect(master); src.start(); return buf.duration; }
 function playMine(id) { if (myBuf[id]) return playBuf(myBuf[id]); decodeMine(id).then(playBuf); return 1; }
 function playTick(sec) {
-  if (isMine(S.tickSound)) { playMine(mineId(S.tickSound)); return; }
+  if (isMine(S.tickSound)) {
+    const id = mineId(S.tickSound), go = buf => {
+      if (!buf) return; stopMineTick();
+      const c = audio(), src = trackSource(c.createBufferSource()); src.buffer = buf; src.connect(master); src.start();
+      mineTickSrc = src; src.addEventListener("ended", () => { if (mineTickSrc === src) mineTickSrc = null; });
+    };
+    if (myBuf[id]) go(myBuf[id]); else decodeMine(id).then(go);
+    return;
+  }
   if (S.tickSound === "wood") { synthTick(sec); return; }
   if (S.tickSound === "beep") { beepTick(sec); return; }
   if (!countdownPlaying) {
@@ -403,24 +539,28 @@ function render() {
   const left = leftMs(), txt = fmt(left), frac = S.total ? Math.min(1, left / (S.total * 1000)) : 0;
   // 보이는 게 그대로면 다시 그리지 않아요(1초에 5번 확인하지만 실제로는 바뀔 때만).
   const pct = running() ? Math.round(frac * 300) / 3 : frac * 100;
-  const key = [txt, pct, unit, running(), finished, S.total, left === S.total * 1000].join("|");
+  const key = [txt, pct, unit, selShown, running(), finished, S.total, left === S.total * 1000].join("|");
   if (key === lastKey) return left;
   lastKey = key;
   // 큰 시계는 분·초 칸을 따로 그려요(눌러서 단위를 고를 수 있게, 바뀐 칸만 고쳐요).
   const t = Math.ceil(left / 1000), h = Math.floor(t / 3600), p2 = n => String(n).padStart(2, "0");
   const parts = { th: h ? String(h) : "", tm: h ? p2(Math.floor(t % 3600 / 60)) : p2(Math.floor(t / 60)), ts: p2(t % 60) };
   for (const id in parts) if ($("#" + id).textContent !== parts[id]) $("#" + id).textContent = parts[id];
-  $("#th").hidden = $("#tc").hidden = !h;
-  const showSel = !running() && !finished;   // 도는 중엔 표시를 숨겨요
-  $("#tm").classList.toggle("sel", unit === "m" && showSel);
-  $("#th").classList.toggle("sel", unit === "m" && showSel);
-  $("#ts").classList.toggle("sel", unit === "s" && showSel);
-  const step = unit === "s" ? "1초" : "1분";
+  const showSel = selShown && !finished;   // 단위를 바꾸거나 −/+ 할 때만 잠깐 회색으로 보여 줘요
+  const showH = h > 0 || (unit === "h" && showSel);   // 시 단위를 고르면 0시간이어도 보여 줘요
+  if (!h && showH && $("#th").textContent !== "0") $("#th").textContent = "0";
+  if (!h && showH) $("#tm").textContent = p2(Math.floor(t / 60));
+  $("#th").hidden = $("#tc").hidden = !showH;
+  for (const u of UNITS) { $("#t" + u).classList.toggle("sel", unit === u && showSel); $("#m" + u).classList.toggle("sel", unit === u && showSel); }
+  const step = UNIT_NAME[unit];
   if ($("#minus").title !== `${step} 빼기`) {
     $("#minus").title = `${step} 빼기`; $("#minus").setAttribute("aria-label", `${step} 빼기`);
     $("#plus").title = `${step} 더하기`; $("#plus").setAttribute("aria-label", `${step} 더하기`);
   }
-  $("#miniTime").textContent = txt;
+  // 작게 보기 창도 같은 방식으로 칸을 나눠 그려요.
+  const mp = { mh: showH ? String(h) : "", mm: showH ? p2(Math.floor(t % 3600 / 60)) : p2(Math.floor(t / 60)), ms: p2(t % 60) };
+  for (const id in mp) if ($("#" + id).textContent !== mp[id]) $("#" + id).textContent = mp[id];
+  $("#mh").hidden = $("#mhc").hidden = !showH;
   $("#time").classList.toggle("long", h > 0); $("#miniTime").classList.toggle("long", h > 0);
   for (const el of [$("#time"), $("#miniTime")]) {
     el.classList.toggle("done", finished);
@@ -430,7 +570,7 @@ function render() {
   const fresh = !running() && left === S.total * 1000;
   $("#play").textContent = finished ? "알람 끄기" : running() ? "일시정지" : fresh ? "시작" : "계속";
   $("#miniPlay").textContent = finished ? "■" : running() ? "❚❚" : "▶";
-  const stepMs = unit === "s" ? 1000 : 60000;
+  const stepMs = STEP[unit] * 1000;
   $("#minus").disabled = finished || (running() ? left <= stepMs : remaining <= stepMs);
   if (newVer && !updating) showUpdate();
   const badge = running() ? txt.replace(/^0/, "") : (finished ? "!" : null);
@@ -447,7 +587,7 @@ function tick() {
 function start() {
   if (running() || updating) return;   // 업데이트로 다시 켜지는 중엔 시작하지 않아요
   if (remaining <= 0) remaining = S.total * 1000;
-  stopPreview(); finished = false; lastTickSec = null; audio();
+  stopPreview(); finished = false; lastTickSec = null; audio(); warmSounds();
   endAt = Date.now() + remaining;
   scheduleNative(); send("busy", { on: true });
   ticker = setInterval(tick, 200);
@@ -476,8 +616,8 @@ function toggle() {
   finished ? stopAlarm() : running() ? pause() : start();
 }
 function adjust(dir) {
-  closeEdit(true);
-  const step = unit === "s" ? 1 : 60;
+  closeEdit(true); flashSel();
+  const step = STEP[unit];
   if (running()) {
     const left = leftMs();
     if (dir > 0 && left + step * 1000 > MAX_SEC * 1000) return;
@@ -497,58 +637,66 @@ function adjust(dir) {
 }
 window.__nativeAlarm = () => done();   // 창이 가려져 있어도 정확한 시각에 끝내요
 
-// 숫자를 눌러 키보드로 입력: "7" → 7분, "130" → 1:30, "10:30" → 10분 30초
-function parseTime(v) {
-  v = v.trim();
-  if (!v) return null;
-  if (v.includes(":")) {
-    const parts = v.split(":");
-    if (parts.length > 3 || parts.some(x => !/^\d*$/.test(x))) return null;
-    const n = parts.map(x => parseInt(x || "0", 10));
-    return parts.length === 3 ? n[0] * 3600 + n[1] * 60 + n[2] : n[0] * 60 + n[1];
-  }
-  if (!/^\d+$/.test(v)) return null;
-  if (v.length <= 2) return parseInt(v, 10) * 60;           // 분만
-  return parseInt(v.slice(0, -2), 10) * 60 + parseInt(v.slice(-2), 10);   // 앞은 분, 뒤 두 자리는 초
-}
+// 숫자를 눌러 키보드로 입력: "7" → 7분, "130" → 1:30, "10:30" → 10분 30초 (규칙은 core.js)
+const parseTime = Core.parseTime;
 let editWasRunning = false, editStart = "";
 const editing = () => !$("#timeEdit").hidden;
-function openEdit() {
+// 시간 입력: 숫자를 치면 오른쪽부터 채워져요(4 → 00:04, 400 → 04:00, 1500 → 15:00).
+// ⌫ 한 자리 지우기 · Enter 적용 · Esc 취소. 칸 크기는 시계와 똑같아서 −/+ 버튼을 밀어내지 않아요.
+let editDigits = "";
+function showDigits() {
+  const ed = $("#timeEdit");
+  ed.value = editDigits ? Core.digitsLabel(editDigits) : editStart;
+  ed.classList.toggle("fresh", !editDigits);
+  // 글자 수에 맞춰 칸 폭을 정해서 잘리지 않게. 시간(h)까지 있으면 글자를 조금 줄여요.
+  const colons = (ed.value.match(/:/g) || []).length, digits = ed.value.length - colons;
+  ed.style.fontSize = colons > 1 ? "56px" : "";
+  ed.style.width = (digits * 0.62 + colons * 0.34 + 0.4) + "em";
+  ed.setSelectionRange(ed.value.length, ed.value.length);
+}
+function openEdit(firstDigit) {
   if (editing()) return;
   if (document.body.classList.contains("compact")) grow();   // 작은 창에는 입력칸이 없어요
   editWasRunning = running();
   if (editWasRunning) pause();
   if (finished) stopAlarm();
-  const ed = $("#timeEdit");
-  ed.value = editStart = fmt(remaining); ed.hidden = false; $("#time").hidden = true;
+  const ed = $("#timeEdit"), tm = $("#time");
+  editStart = fmt(remaining); editDigits = firstDigit != null ? String(firstDigit) : "";
+  document.body.classList.add("timeedit");
+  ed.hidden = false; tm.hidden = true;
   send("needKey");   // 입력하는 동안만 키보드를 가져와요
-  ed.focus(); ed.select();
+  ed.focus(); showDigits();
 }
 function closeEdit(apply) {
   const ed = $("#timeEdit");
   if (ed.hidden) return;
-  const changed = apply && ed.value.trim() !== editStart;
-  const sec = changed ? parseTime(ed.value) : null;
-  ed.hidden = true; $("#time").hidden = false;
+  const sec = apply && editDigits ? Core.digitsToSec(editDigits) : null;
+  ed.hidden = true; $("#time").hidden = false; editDigits = "";
+  document.body.classList.remove("timeedit");
   if (sec !== null && sec > 0) { S.total = Math.min(sec, MAX_SEC); remaining = S.total * 1000; save(); render(); }
   else if (editWasRunning) start();          // 그대로 닫으면 하던 타이머를 이어서
   else render();
   editWasRunning = false;
   send("releaseKey");   // 다 쓰면 키보드를 원래 앱(PPT 등)에 돌려줘요
 }
-function setUnit(u) { unit = u; render(); }
+function setUnit(u) { unit = u; flashSel(); render(); }
 $("#time").onclick = e => { const u = e.target.closest && e.target.closest(".u"); if (u) setUnit(u.dataset.u); };
-$("#time").ondblclick = openEdit;
+$("#time").ondblclick = () => openEdit();
 $("#time").onkeydown = e => {
   if (e.key === "Enter") { e.preventDefault(); openEdit(); }
-  else if (e.key === "ArrowLeft") { e.preventDefault(); setUnit("m"); }
-  else if (e.key === "ArrowRight") { e.preventDefault(); setUnit("s"); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); doAction("unitBigger"); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); doAction("unitSmaller"); }
 };
 $("#timeEdit").onkeydown = e => {
-  if (e.key === "Enter") { e.preventDefault(); closeEdit(true); }
-  else if (e.key === "Escape") { e.preventDefault(); closeEdit(false); }
-  else if (!/^[0-9:]$/.test(e.key) && e.key.length === 1 && !e.metaKey) e.preventDefault();   // 숫자와 : 만
+  if (e.metaKey || e.ctrlKey || e.key === "Tab") return;
+  e.preventDefault();
+  if (e.key === "Enter") closeEdit(true);
+  else if (e.key === "Escape") closeEdit(false);
+  else if (/^[0-9]$/.test(e.key)) { if (editDigits.length < 6 && !(editDigits === "" && e.key === "0")) editDigits += e.key; showDigits(); }
+  else if (e.key === "Backspace" || e.key === "Delete") { editDigits = editDigits.slice(0, -1); showDigits(); }
 };
+$("#timeEdit").oninput = showDigits;            // 붙여넣기 등으로 바뀌어도 형식을 지켜요
+$("#timeEdit").onmousedown = e => { e.preventDefault(); $("#timeEdit").focus(); };   // 클릭해도 글자가 선택되지 않게
 $("#timeEdit").onblur = () => closeEdit(true);
 
 // −/+: 한 번 누르면 한 칸, 길게 누르면 계속 바뀌어요.
@@ -578,7 +726,8 @@ function applyPin() {
   $("#miniPin").setAttribute("aria-pressed", String(S.onTop));
   send("onTop", { on: S.onTop });
 }
-$("#pin").onclick = $("#miniPin").onclick = () => { S.onTop = !S.onTop; save(); applyPin(); };
+function togglePin() { S.onTop = !S.onTop; save(); applyPin(); }
+$("#pin").onclick = $("#miniPin").onclick = togglePin;
 function shrink() { closeSheet(); closeEdit(true); document.body.classList.add("compact"); send("compact", { on: true }); }
 $("#shrink").onclick = shrink;
 function toggleCompact() { document.body.classList.contains("compact") ? grow() : shrink(); }
@@ -599,13 +748,45 @@ const closeSheet = () => {
   send("fitHeight", { h: null });
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // 단축키가 바로 듣게
 };
-$("#gear").onclick = e => {
-  e.stopPropagation();
-  if (!$("#sheet").hidden) return closeSheet();
+// 설정 패널은 '설정'과 '단축키' 두 화면이에요.
+function openPanel(view) {
+  if (document.body.classList.contains("compact")) grow();
   closeEdit(true);
-  $("#fileNote").textContent = "";
-  $("#sheet").hidden = false; $("#gear").setAttribute("aria-expanded", "true");
+  const sh = $("#sheet"), wasOpen = !sh.hidden;
+  if (!wasOpen) { $("#fileNote").textContent = ""; $("#bgMsg").textContent = ""; syncBgFields(); }
+  if (typeof colorEditing !== "undefined" && colorEditing && view !== "settings") setEditing(false);
+  $("#settingsView").hidden = view !== "settings";
+  $("#helpView").hidden = view !== "help";
+  $("#colorView").hidden = view !== "color";
+  $("#tabColor").hidden = view !== "color";
+  // 색상 탭은 무지개를 눌렀을 때만 나타나고, 다른 탭으로 가면 사라져요
+  $("#tabSettings").setAttribute("aria-selected", String(view === "settings"));
+  $("#tabColor").setAttribute("aria-selected", String(view === "color"));
+  $("#helpBtn").setAttribute("aria-selected", String(view === "help"));
+  if (view === "color") { syncBgFields(); pickNote(""); }
+  if (view === "help") renderKeys();
+  sh.setAttribute("aria-label", { help: "단축키", color: "색상" }[view] || "설정");
+  sh.hidden = false; $("#gear").setAttribute("aria-expanded", "true");
+  [S.sound, S.tickSound].filter(isMine).forEach(v => decodeMine(mineId(v)));
+  sh.scrollTop = 0;
   fitSheet();
+  if (window.__lastKeyOpen) $({ help: "#helpBtn", color: "#tabColor" }[view] || "#tabSettings").focus();
+}
+function togglePanel(view) {
+  const sh = $("#sheet"), cur = !$("#helpView").hidden ? "help" : !$("#colorView").hidden ? "color" : "settings";
+  if (!sh.hidden && cur === view) return closeSheet();
+  openPanel(view);
+}
+$("#gear").onclick = e => { e.stopPropagation(); togglePanel("settings"); };
+$("#helpBtn").onclick = () => openPanel("help");
+$("#tabSettings").onclick = () => openPanel("settings");
+$("#tabColor").onclick = () => openPanel("color");
+$(".seg").onkeydown = e => {
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  e.preventDefault(); e.stopPropagation();
+  const order = ["settings", ...(!$("#colorView").hidden ? ["color"] : []), "help"];
+  const cur = order.indexOf(!$("#helpView").hidden ? "help" : !$("#colorView").hidden ? "color" : "settings");
+  openPanel(order[(cur + (e.key === "ArrowRight" ? 1 : order.length - 1)) % order.length]);
 };
 $("#sheet").onclick = e => e.stopPropagation();
 // 설정 밖(타이머 창 어디든, 꺼진 버튼 포함)을 누르면 닫혀요.
@@ -616,29 +797,221 @@ document.addEventListener("pointerdown", e => {
 }, true);
 window.__closeSheet = () => closeSheet();   // 창 맨 위(끌기 영역)를 눌렀을 때 맥 쪽에서 불러요
 
-function isLight(hex) {
-  const n = parseInt(hex.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255;
-  return (r * 299 + g * 587 + b * 114) / 1000 > 150;
+// ───── 배경색: 프리셋 · 색 고르기 · HEX 입력 · 미리보기 · 기본값 ─────
+const COLOR_NAMES = { glass: "기본(유리)", "#1d1d1f": "검정", "#ffffff": "흰색", "#ffc943": "노랑", "#ff8577": "주황", "#ffa3e5": "분홍", "#9747ff": "보라", "#5eb5ff": "하늘", "#66d575": "초록" };
+// bg를 창에 칠해요(저장은 안 함). 미리보기에도 써요. alpha<1이면 뒤가 비치는 유리 느낌.
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+function paintBg(bg, alpha = S.bgAlpha) {
+  const glass = bg === "glass", t = Core.themeFor(bg, alpha);
+  document.body.style.setProperty("--bg", glass ? "transparent" : alpha < 1 ? rgba(bg, alpha) : bg);
+  // 숫자 색: 흰색·검은색 중 고른 것. '자동'이면 배경에 맞춰요.
+  if (S.fg === "white" || S.fg === "black") {
+    document.body.classList.toggle("light", S.fg === "black");
+    document.body.style.setProperty("--fg", S.fg === "black" ? "#1d1d1f" : "#ffffff");
+  } else {
+    document.body.classList.toggle("light", !glass && t.light);
+    if (glass) document.body.style.removeProperty("--fg"); else document.body.style.setProperty("--fg", t.fg);
+  }
+  document.querySelectorAll("#fgSeg button").forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.fg === S.fg)); b.setAttribute("aria-checked", String(b.dataset.fg === S.fg)); });
+  return t;
 }
 function applyBg() {
-  const glass = S.bg === "glass";
-  document.body.style.setProperty("--bg", glass ? "transparent" : S.bg);
-  document.body.classList.toggle("light", !glass && isLight(S.bg));
-  document.querySelectorAll(".sw").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.c === S.bg || (b.classList.contains("custom") && !COLORS.includes(S.bg)))));
+  paintBg(S.bg);
+  document.querySelectorAll("#swatches .sw").forEach(b => b.setAttribute("aria-pressed", String(b.classList.contains("rainbow") ? !COLORS.includes(S.bg) && !S.myColors.includes(S.bg) : b.dataset.c === S.bg)));
 }
-COLORS.forEach(c => {
-  const b = document.createElement("button");
-  b.className = "sw" + (c === "glass" ? " glass" : ""); b.dataset.c = c;
-  if (c !== "glass") b.style.background = c;
-  b.setAttribute("aria-label", c === "glass" ? "기본(유리)" : `배경 ${c}`);
-  b.onclick = () => { S.bg = c; save(); applyBg(); };
-  $("#swatches").appendChild(b);
+function setBg(bg, alpha = S.bgAlpha) { S.bg = bg; S.bgAlpha = alpha; save(); applyBg(); syncBgFields(); }
+
+// 색 고르기 판의 지금 상태(HSV). 유리(기본) 배경이면 회색에서 시작해요.
+const pk = { h: 0, s: 0, v: .23, a: 1 };
+const pkHex = () => Core.hsvToHex(pk.h, pk.s, pk.v);
+function drawPicker() {
+  $("#sv").style.setProperty("--hue", Core.hsvToHex(pk.h, 1, 1));
+  Object.assign($("#svKnob").style, { left: pk.s * 100 + "%", top: (1 - pk.v) * 100 + "%", background: pkHex() });
+  $("#hueKnob").style.left = pk.h / 360 * 100 + "%"; $("#hueKnob").style.background = Core.hsvToHex(pk.h, 1, 1);
+  $("#alpha").style.setProperty("--solid", pkHex());
+  $("#alphaKnob").style.left = (pk.a - .3) / .7 * 100 + "%";
+  $("#alphaVal").textContent = Math.round((1 - pk.a) * 100) + "%";
+  $("#sv").setAttribute("aria-valuetext", `진하기 ${Math.round(pk.s * 100)}%, 밝기 ${Math.round(pk.v * 100)}%`);
+  $("#hue").setAttribute("aria-valuenow", Math.round(pk.h));
+  $("#alpha").setAttribute("aria-valuenow", Math.round(pk.a * 100));
+}
+function previewChip(bg, alpha = S.bgAlpha) {
+  $("#bgPrev").style.background = bg === "glass" ? "linear-gradient(135deg,rgba(255,255,255,.45),rgba(255,255,255,.06) 60%),rgba(120,120,128,.35)" : alpha < 1 ? rgba(bg, alpha) : bg;
+}
+function syncBgFields() {
+  const hex = S.bg === "glass" ? "" : S.bg;
+  $("#bgHex").value = hex.toUpperCase(); $("#bgHex").setAttribute("aria-invalid", "false");
+  if (hex) Object.assign(pk, Core.hexToHsv(hex)); pk.a = S.bgAlpha;
+  drawPicker(); previewChip(S.bg);
+}
+function pickNote(t, err) { const m = $("#pickMsg"); m.textContent = t; m.classList.toggle("err", !!err); fitSheet(); }
+function bgNote(t, err) { if (!$("#colorView").hidden) return pickNote(t, err); const m = $("#bgMsg"); m.textContent = t; m.classList.toggle("err", !!err); fitSheet(); }
+function contrastNote(bg, alpha = S.bgAlpha) {
+  if (bg === "glass") return "";
+  const t = Core.themeFor(bg, alpha);
+  return t.ratio < 4.5 ? `글자가 조금 흐릴 수 있어요 (대비 ${t.ratio}:1)` : "";
+}
+// 판·띠를 움직이는 동안 창에 바로 보여 주고, 손을 떼면 저장해요.
+function livePick() { const v = pkHex(); paintBg(v, pk.a); previewChip(v, pk.a); $("#bgHex").value = v.toUpperCase(); $("#bgHex").setAttribute("aria-invalid", "false"); drawPicker(); }
+function commitPick() { const v = pkHex(); setBg(v, pk.a); bgNote(contrastNote(v, pk.a)); }
+function dragArea(el, onMove) {
+  el.addEventListener("pointerdown", e => {
+    e.preventDefault(); el.focus({ preventScroll: true }); el.setPointerCapture(e.pointerId);
+    const move = ev => { const r = el.getBoundingClientRect(); onMove(Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height))); livePick(); };
+    const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); commitPick(); };
+    el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+    move(e);
+  });
+}
+dragArea($("#sv"), (x, y) => { pk.s = x; pk.v = 1 - y; });
+dragArea($("#hue"), x => { pk.h = x * 359.9; if (pk.s < .05 && pk.v < .3) { pk.s = .75; pk.v = .85; } });   // 회색에서 색상을 고르면 바로 색이 보이게
+dragArea($("#alpha"), x => { pk.a = Math.round((.3 + x * .7) * 100) / 100; });
+// 키보드로도: 화살표로 조금씩, Shift와 함께면 크게
+const nudge = (el, f) => el.addEventListener("keydown", e => {
+  const step = e.shiftKey ? 10 : 1, d = { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
+  if (!d) return; e.preventDefault(); e.stopPropagation(); f(d[0], d[1]); livePick(); commitPick();
 });
-const pickSw = document.createElement("span");
-pickSw.className = "sw custom"; pickSw.title = "직접 고르기";
-pickSw.innerHTML = '<input type="color" aria-label="배경색 직접 고르기">';
-pickSw.querySelector("input").oninput = e => { S.bg = e.target.value; save(); applyBg(); };
-$("#swatches").appendChild(pickSw);
+nudge($("#sv"), (dx, dy) => { pk.s = Math.min(1, Math.max(0, pk.s + dx / 100)); pk.v = Math.min(1, Math.max(0, pk.v + dy / 100)); });
+nudge($("#hue"), (dx, dy) => { pk.h = (pk.h + (dx || dy) * 2 + 360) % 360; });
+nudge($("#alpha"), (dx, dy) => { pk.a = Math.min(1, Math.max(.3, Math.round((pk.a + (dx || dy) / 100) * 100) / 100)); });
+
+// 스포이드: 화면 아무 곳의 색을 가져와요. (윈도우판은 브라우저 기능, 맥은 시스템 색 고르기)
+let pickWait = null;
+window.__pickedColor = hex => { const f = pickWait; pickWait = null; if (f) f(hex); };
+async function pickScreenColor() {
+  if (window.EyeDropper) { try { return (await new EyeDropper().open()).sRGBHex; } catch (e) { return null; } }
+  return new Promise(res => { pickWait = res; send("pickColor"); setTimeout(() => window.__pickedColor(null), 60000); });
+}
+$("#eyedrop").onclick = async () => {
+  bgNote("가져올 색 위를 누르세요. (Esc로 취소)");
+  const v = Core.normalizeHex(await pickScreenColor());
+  if (!v) return bgNote("");
+  Object.assign(pk, Core.hexToHsv(v)); livePick(); commitPick();
+  bgNote(contrastNote(v) || `${v.toUpperCase()} 을(를) 가져왔어요.`);
+};
+
+// 색 칸들: 기본 색 → 내가 추가한 색(마우스를 올리면 빨간 ×로 지우기) → 무지개(직접 고르기)
+function swatch(c, mine) {
+  const b = document.createElement("button");
+  b.className = "sw" + (c === "glass" ? " glass" : "") + (mine ? " mine" : ""); b.dataset.c = c;
+  if (c !== "glass") b.style.background = c;
+  const name = COLOR_NAMES[c] || c.toUpperCase();
+  b.setAttribute("aria-label", `배경 ${name}` + (mine ? " (Delete 키로 지우기)" : "")); b.title = mine ? `${name} · 오른쪽 클릭으로 지우기` : name;
+  b.onclick = () => {
+    if (mine && colorEditing) return removeColor(c);          // 편집 중에는 누르면 지워져요
+    setBg(c, c === "glass" ? 1 : S.bgAlpha); bgNote(contrastNote(c));
+  };
+  if (mine) b.oncontextmenu = e => { e.preventDefault(); removeColor(c); };   // 오른쪽 클릭으로도 바로 지우기
+  b.onpointerenter = () => { paintBg(c); previewChip(c); };
+  b.onpointerleave = () => { paintBg(S.bg); previewChip(S.bg); };
+  if (mine) {
+    const x = document.createElement("span"); x.className = "del"; x.setAttribute("aria-hidden", "true"); x.textContent = "✕";
+    b.appendChild(x);
+    b.onkeydown = e => { if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); e.stopPropagation(); removeColor(c); } };
+  }
+  return b;
+}
+const rainbow = document.createElement("button");
+rainbow.className = "sw rainbow"; rainbow.title = "직접 고르기"; rainbow.setAttribute("aria-label", "색 직접 고르기");
+rainbow.onclick = () => openPanel("color");
+function renderSwatches() {
+  const box = $("#swatches"); box.textContent = "";
+  COLORS.filter(c => !S.hiddenPresets.includes(c)).forEach(c => box.appendChild(swatch(c, c !== "glass")));   // 유리(기본값)만 빼고 다 지울 수 있어요
+  S.myColors.forEach(c => box.appendChild(swatch(c, true)));
+  box.appendChild(rainbow);
+  if (typeof colorEditing !== "undefined") setEditing(colorEditing);
+  applyBg(); fitSheet();
+}
+function addColor() {
+  const c = S.bg;
+  if (S.hiddenPresets.includes(c)) { S.hiddenPresets = S.hiddenPresets.filter(x => x !== c); save(); renderSwatches(); openPanel("settings"); return bgNote(`${c.toUpperCase()} 을(를) 다시 넣었어요.`); }
+  if (c === "glass" || COLORS.includes(c)) return bgNote("이미 있는 색이에요.");
+  if (S.myColors.includes(c)) return bgNote("이미 추가한 색이에요.");
+  if (S.myColors.length >= 20) return bgNote("색은 20개까지 추가할 수 있어요. 안 쓰는 색을 지워 주세요.", true);
+  S.myColors.push(c); save(); renderSwatches();
+  openPanel("settings"); bgNote(`${c.toUpperCase()} 을(를) 내 색에 추가했어요.`);
+}
+// 지우기: 편집 모드(아이폰 홈 화면처럼) 또는 오른쪽 클릭. 지운 뒤 몇 초 동안 '되돌리기'를 보여 줘요(Gmail처럼).
+let colorEditing = false, undoTimer = null, lastRemoved = null;
+function setEditing(on) {
+  const deletable = document.querySelectorAll("#swatches .sw.mine").length;
+  colorEditing = on && deletable > 0;
+  $("#swatches").classList.toggle("editing", colorEditing);
+  $("#editColors").setAttribute("aria-pressed", String(colorEditing));
+  $("#editColors").textContent = colorEditing ? "완료" : "편집";
+  $("#editColors").hidden = deletable === 0 && S.hiddenPresets.length === 0;
+  $("#restorePresets").hidden = !colorEditing || (S.hiddenPresets.length === 0 && S.myColors.length === 0);
+}
+// 색상 초기화: 지운 기본 색은 돌아오고, 추가한 색은 지워져요. 바로 되돌리기도 돼요.
+$("#restorePresets").onclick = () => {
+  lastRemoved = { snapshot: { my: [...S.myColors], hidden: [...S.hiddenPresets] } };
+  S.hiddenPresets = []; S.myColors = []; save(); setEditing(false); renderSwatches(); bgNote("");
+  $("#undoText").textContent = "색상을 처음 상태로 되돌렸어요."; $("#undoBar").hidden = false; fitSheet();
+  clearTimeout(undoTimer); undoTimer = setTimeout(hideUndo, 5000);
+};
+$("#editColors").onclick = () => setEditing(!colorEditing);
+function removeColor(c) {
+  if (c === "glass") return;
+  if (COLORS.includes(c)) { if (!S.hiddenPresets.includes(c)) S.hiddenPresets.push(c); lastRemoved = { c, preset: true }; }
+  else { const i = S.myColors.indexOf(c); if (i < 0) return; S.myColors.splice(i, 1); lastRemoved = { c, i }; }
+  save(); renderSwatches(); bgNote("");
+  $("#undoText").textContent = `${c.toUpperCase()} 을(를) 지웠어요.`; $("#undoBar").hidden = false; fitSheet();
+  clearTimeout(undoTimer); undoTimer = setTimeout(hideUndo, 5000);
+  const next = $("#swatches .sw.mine") || rainbow; next.focus({ preventScroll: true });
+}
+function hideUndo() { $("#undoBar").hidden = true; lastRemoved = null; fitSheet(); }
+$("#undoBtn").onclick = () => {
+  if (!lastRemoved) return;
+  const { c, i, preset, snapshot } = lastRemoved;
+  if (snapshot) { S.myColors = snapshot.my; S.hiddenPresets = snapshot.hidden; }
+  else if (preset) S.hiddenPresets = S.hiddenPresets.filter(x => x !== c);
+  else if (!S.myColors.includes(c)) S.myColors.splice(Math.min(i, S.myColors.length), 0, c);
+  save(); renderSwatches(); hideUndo(); bgNote("");
+};
+$("#addColor").onclick = addColor;
+// 흰색·검은색 동그라미. 고른 걸 한 번 더 누르면 다시 배경에 맞춰 자동으로 바뀌어요.
+document.querySelectorAll("#fgSeg button").forEach(b => b.onclick = e => { e.stopPropagation(); S.fg = S.fg === b.dataset.fg ? "auto" : b.dataset.fg; save(); applyBg(); });
+
+renderSwatches();
+// HEX: 맞는 값이면 바로 미리 보이고, Enter나 칸을 벗어나면 저장. 틀리면 이유를 알려 줘요.
+$("#bgHex").oninput = e => {
+  const raw = e.target.value.trim(), v = Core.normalizeHex(raw);
+  e.target.setAttribute("aria-invalid", String(!!raw && !v));
+  if (v) { Object.assign(pk, Core.hexToHsv(v)); drawPicker(); paintBg(v); previewChip(v); bgNote("Enter를 누르면 저장돼요. " + contrastNote(v)); }
+  else if (raw) { paintBg(S.bg); previewChip(S.bg); bgNote("#RRGGBB 형식으로 입력해 주세요. 예: #1E90FF", true); }
+  else { paintBg(S.bg); previewChip(S.bg); bgNote(""); }
+};
+function commitHex() {
+  const el = $("#bgHex"), raw = el.value.trim(), v = Core.normalizeHex(raw);
+  if (v) { if (v !== S.bg) setBg(v); bgNote(contrastNote(v) || "저장했어요."); }
+  else if (raw) { syncBgFields(); applyBg(); bgNote("잘못된 색이라 원래 색으로 되돌렸어요.", true); }
+  else syncBgFields();
+}
+$("#bgHex").onkeydown = e => {
+  if (e.key === "Enter") { e.preventDefault(); commitHex(); }
+  else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); syncBgFields(); applyBg(); bgNote(""); }
+};
+$("#bgHex").onblur = commitHex;
+$("#bgReset").onclick = () => { setBg("glass", 1); bgNote("기본 배경(유리)으로 되돌렸어요."); };
+
+// ───── 단축키 도움말: shortcuts.js 하나를 보고 그려요 ─────
+let hotkeyFailed = [];
+window.__hotkeyStatus = s => { hotkeyFailed = (s && s.failed) || []; if (!$("#helpView").hidden) renderKeys(); };
+function renderKeys() {
+  const os = window.__WINDOWS__ ? "win" : "mac", tb = $("#keyRows");
+  tb.innerHTML = "";
+  Keys.helpRows(os).forEach(r => {
+    const gk = Keys.GLOBAL_KEYS[r.action], off = gk && hotkeyFailed.includes(gk.id);
+    const tr = document.createElement("tr");
+    const a = document.createElement("td"), b = document.createElement("td"), k = document.createElement("kbd");
+    a.textContent = r.label; k.textContent = r.keys; b.appendChild(k);
+    if (off) { const n = document.createElement("span"); n.className = "off"; n.textContent = "다른 앱이 사용 중"; b.appendChild(n); }
+    tr.append(a, b);
+    tb.appendChild(tr);
+  });
+  $("#keyNote").textContent = Keys.HELP[os].note;
+  fitSheet();
+}
 
 function buildSoundOptions() {
   const end = $("#sound"), tk = $("#tickSound");
@@ -762,7 +1135,6 @@ $("#filePick").onchange = e => {
   rd.readAsDataURL(f);
 };
 renderMyList();
-myLib.forEach(x => decodeMine(x.id));
 
 // 마우스로 누른 버튼은 포커스를 풀어서, 스페이스바가 항상 시작/일시정지로 동작하게 해요.
 document.addEventListener("pointerup", e => { const b = e.target.closest && e.target.closest("button"); if (b) setTimeout(() => b.blur(), 0); });
@@ -783,21 +1155,36 @@ function openCredits() {
 }
 $("#verBtn").onclick = e => { e.stopPropagation(); openCredits(); };
 
+// 키·메뉴·전역 단축키가 모두 이 한 곳으로 와요. (어떤 키가 어떤 동작인지는 core.js / shortcuts.js)
+function doAction(a, digit) {
+  switch (a) {
+    case "toggle": return toggle();
+    case "reset": return reset();
+    case "plus": return adjust(1);
+    case "minus": return adjust(-1);
+    case "compact": return toggleCompact();
+    case "pin": return togglePin();
+    case "unitMin": return setUnit("m");
+    case "unitSec": return setUnit("s");
+    case "unit": return setUnit(UNITS[(UNITS.indexOf(unit) + 1) % 3]);
+    case "unitBigger": return setUnit(UNITS[(UNITS.indexOf(unit) + 2) % 3]);    // 시에서 ←면 초로 넘어가요
+    case "unitSmaller": return setUnit(UNITS[(UNITS.indexOf(unit) + 1) % 3]);   // 초에서 →면 시로
+    case "edit": return openEdit(digit != null && String(digit) !== "0" ? String(digit) : null);
+    case "settings": return togglePanel("settings");
+    case "help": return togglePanel("help");
+    case "close": return closeSheet();
+  }
+}
 document.addEventListener("keydown", e => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.repeat && !/^Arrow|^[-+=]$/.test(e.key)) return;   // 길게 눌러도 시작·정지가 왔다 갔다 하지 않게
-  if (e.key === "Escape" && !$("#sheet").hidden) { closeSheet(); return; }
-  if (e.key === "Escape" && finished) { stopAlarm(); return; }
-  if (/INPUT|SELECT|BUTTON/.test(document.activeElement.tagName)) return;
-  if (e.code === "Space" || e.code === "KeyS") { e.preventDefault(); toggle(); }
-  else if (e.code === "KeyR") reset();
-  else if (e.code === "KeyM") toggleCompact();
-  else if (/^[0-9]$/.test(e.key) && !running() && !finished) { openEdit(); $("#timeEdit").value = e.key; e.preventDefault(); }
-  else if (e.key === "ArrowLeft") setUnit("m");
-  else if (e.key === "ArrowRight") setUnit("s");
-  else if (e.key === "ArrowUp" || e.key === "+" || e.key === "=") adjust(1);
-  else if (e.key === "ArrowDown" || e.key === "-") adjust(-1);
+  const ae = document.activeElement;
+  const r = Core.keyAction(e, { isMac: !window.__WINDOWS__, editing: editing(), panelOpen: !$("#sheet").hidden, finished, running: running(), focusTag: ae && ae !== document.body ? ae.tagName : "" });
+  if (!r) return;
+  e.preventDefault();
+  window.__lastKeyOpen = true;
+  doAction(r.action, r.digit);
+  window.__lastKeyOpen = false;
 });
+window.__menu = a => doAction(a);   // 맥 메뉴(⌘, ⌘/)에서 불러요
 
 // ───── 업데이트: 켤 때(그리고 6시간마다) 새 버전이 있는지 보고, 있으면 아래에 버튼을 보여요 ─────
 let newVer = null;
@@ -826,13 +1213,37 @@ $("#update").onclick = () => {
 window.__updateState = t => { updating = false; showUpdate(t); if (t) setTimeout(() => { if (!updating) showUpdate(); }, 6000); };
 if (window.__VERSION__) { checkUpdate(); setInterval(checkUpdate, 6 * 3600 * 1000); }
 
-// 발표 중에도 듣는 단축키(⌥S·R·M·+·−). 맥 쪽에서 불러요.
+// 어디서나 듣는 단축키(맥 ⌃⌥, 윈도우 Ctrl+Alt). 앱 쪽에서 번호로 불러요.
+// 전역 키: +/− 는 꾹 누르면 버튼처럼 계속 바뀌어요(0.4초 뒤부터). 떼면(__hotKeyUp) 멈춰요.
+let hotHold = null;
+const stopHotHold = () => { if (hotHold) { clearTimeout(hotHold.wait); clearTimeout(hotHold.safety); clearInterval(hotHold.rep); hotHold = null; } };
 window.__hotKey = n => {
-  if (n === 1) toggle();
-  else if (n === 2) reset();
-  else if (n === 3) adjust(1);
-  else if (n === 4) adjust(-1);
-  else if (n === 5) toggleCompact();
+  const a = Object.keys(Keys.GLOBAL_KEYS).find(k => Keys.GLOBAL_KEYS[k].id === n);
+  if (!a) return;
+  // 윈도우판(Electron)은 뗀 신호가 없어서, 키 반복 신호를 그대로 한 번씩 처리해요.
+  if ((a === "plus" || a === "minus") && !/Electron/.test(navigator.userAgent)) {
+    if (hotHold && hotHold.n === n) return;   // 이미 꾹 누르는 중(키 반복 신호는 무시)
+    stopHotHold(); doAction(a);
+    const dir = a === "plus" ? 1 : -1;
+    hotHold = { n, rep: null, wait: setTimeout(() => { hotHold.rep = setInterval(() => adjust(dir), unit === "s" ? 70 : 180); }, 400) };
+    hotHold.safety = setTimeout(stopHotHold, 15000);   // 뗀 신호를 못 받아도 멈추게
+    return;
+  }
+  doAction(a);
+};
+window.__hotKeyUp = n => { if (hotHold && hotHold.n === n) stopHotHold(); };
+
+// 자동 점검(--smoke-test)용: 화면이 제대로 떴는지, 키·설정 저장이 되는지 확인해요.
+window.__smoke = mode => {
+  const out = { version: window.__VERSION__ || "", bg: S.bg, total: S.total, shortcuts: Keys.SHORTCUTS.length };
+  if (mode === "write") { setBg("#123456"); S.total = 754; remaining = S.total * 1000; save(); render(); }
+  const was = running();
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "s", code: "KeyS", bubbles: true }));
+  out.keyStarts = running() !== was;
+  reset();
+  out.playLabel = $("#play").textContent;
+  out.ok = out.keyStarts && !!out.playLabel && out.shortcuts > 0;
+  return JSON.stringify(out);
 };
 
 save(); applyPin(); applyBg(); render();

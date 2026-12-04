@@ -1,0 +1,99 @@
+# 맥·윈도우에서 테스트 → 빌드 → 설치 → 실행(설정 저장·유지) 자동 점검.
+# 배포(릴리스 업로드)는 하지 않아요. 만든 설치 파일은 Artifacts로 받아 볼 수 있어요.
+name: CI
+on:
+  push:
+    branches: [main, "release/**", "ci/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: 단위 테스트 (앱 규칙·단축키·사이트)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node --test tests/*.cjs
+      - run: npm test
+        working-directory: site
+
+  macos:
+    name: macOS 빌드·설치·실행
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node --test tests/*.cjs
+      - name: 유니버설 앱·DMG·ZIP 빌드
+        run: ./build.sh --package
+      - name: 아키텍처 확인
+        run: lipo -archs "build/타이머.app/Contents/MacOS/Timer" | tee /dev/stderr | grep -q "x86_64 arm64"
+      - name: 빌드 결과 실행 점검
+        run: node tests/smoke.mjs mac "build/타이머.app/Contents/MacOS/Timer"
+      - name: DMG에서 한글 경로 폴더로 설치 후 실행 점검
+        run: |
+          MNT=$(mktemp -d)
+          hdiutil attach build/Timer.dmg -nobrowse -mountpoint "$MNT"
+          DEST="$RUNNER_TEMP/응용 프로그램"
+          mkdir -p "$DEST" && ditto "$MNT/타이머.app" "$DEST/타이머.app"
+          hdiutil detach "$MNT"
+          codesign --verify --deep "$DEST/타이머.app"
+          node tests/smoke.mjs mac "$DEST/타이머.app/Contents/MacOS/Timer"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            build/Timer.dmg
+            build/Timer.zip
+
+  windows:
+    name: Windows 빌드·설치·실행
+    needs: test
+    runs-on: windows-latest
+    defaults:
+      run: { shell: pwsh }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: windows/package-lock.json }
+      - run: node --test tests/*.cjs
+      - name: 의존성 설치
+        working-directory: windows
+        run: npm ci
+      - name: 설치 파일 빌드 (x64)
+        working-directory: windows
+        run: |
+          npm run prepare-web
+          npx electron-builder --win nsis zip --x64 --publish never
+          Get-ChildItem dist -File | Format-Table Name, Length
+      - name: 빌드 결과 실행 점검
+        run: node tests/smoke.mjs win "windows/dist/win-unpacked/Timer.exe"
+      - name: 조용히 설치(/S) 후 실행 점검
+        run: |
+          $setup = Get-ChildItem windows/dist -Filter "Timer-Setup*.exe" | Select-Object -First 1
+          # -Wait는 설치 뒤 자동으로 켜진 타이머까지 기다리므로, 설치 프로그램만 기다려요.
+          $p = Start-Process $setup.FullName -ArgumentList "/S" -PassThru
+          $p.WaitForExit()
+          Start-Sleep -Seconds 3
+          Get-Process Timer -ErrorAction SilentlyContinue | Stop-Process -Force
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Timer.exe | Select-Object -First 1
+          if (-not $exe) { throw "설치된 Timer.exe를 찾지 못했어요" }
+          Write-Host "설치 위치: $($exe.FullName)"
+          node tests/smoke.mjs win $exe.FullName
+      - name: 한글 경로에 ZIP 풀어 실행 점검
+        run: |
+          $zip = Get-ChildItem windows/dist -Filter "Timer-Windows-*.zip" | Select-Object -First 1
+          $dest = Join-Path $env:RUNNER_TEMP "타이머 휴대용"
+          Expand-Archive $zip.FullName -DestinationPath $dest
+          node tests/smoke.mjs win (Join-Path $dest "Timer.exe")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            windows/dist/*.exe
+            windows/dist/*.zip

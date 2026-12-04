@@ -1,0 +1,14 @@
+{
+  "name": "apps-site",
+  "private": true,
+  "type": "module",
+  "description": "제품 배포 사이트 (의존성 없음, Node 22.13+)",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "sync": "node scripts/sync-release.mjs",
+    "check-links": "node scripts/check-links.mjs",
+    "inquiries": "node scripts/inquiries.mjs"
+  }
+}
