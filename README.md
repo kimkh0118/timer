@@ -142,7 +142,8 @@ curl -fsSL https://raw.githubusercontent.com/kimkh0118/timer/main/install.sh | b
 | 고른 단위만큼 더하기 / 빼기 | `⌃⌥↑` / `⌃⌥↓` | `Ctrl+Alt++` / `Ctrl+Alt+−` |
 | 작게 보기 켜기 / 끄기 | `⌃⌥M` | `Ctrl+Alt+M` |
 | 항상 위에 고정 켜기 / 끄기 | `⌃⌥P` | `Ctrl+Alt+P` |
-| −/+ 단위 바꾸기 (시 · 분 · 초) | `⌃⌥← →` | `Ctrl+Alt+U` |
+| 큰 단위로 바꾸기 (초 → 분 → 시) | `⌃⌥←` | `Ctrl` + `Alt` + `←` |
+| 작은 단위로 바꾸기 (시 → 분 → 초) | `⌃⌥→` | `Ctrl` + `Alt` + `→` |
 
 다른 앱이 이미 같은 키를 쓰고 있으면 도움말 표에 "(다른 앱이 사용 중)"으로 보여요.
 

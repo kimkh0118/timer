@@ -1013,8 +1013,14 @@ function renderKeys() {
   Keys.helpRows(os).forEach(r => {
     const gk = Keys.GLOBAL_KEYS[r.action], off = gk && hotkeyFailed.includes(gk.id);
     const tr = document.createElement("tr");
-    const a = document.createElement("td"), b = document.createElement("td"), k = document.createElement("kbd");
-    a.textContent = r.label; k.textContent = r.keys; b.appendChild(k);
+    const a = document.createElement("td"), b = document.createElement("td");
+    a.textContent = r.label;
+    Keys.keycaps(r.keys).forEach((key, i) => {
+      if (i) b.append(" + ");
+      const cap = document.createElement("kbd");
+      cap.textContent = key;
+      b.appendChild(cap);
+    });
     if (off) { const n = document.createElement("span"); n.className = "off"; n.textContent = "다른 앱이 사용 중"; b.appendChild(n); }
     tr.append(a, b);
     tb.appendChild(tr);

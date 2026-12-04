@@ -59,7 +59,7 @@ test("사용 설명서 단축키 표는 앱과 같은 정의(shortcuts.js)를 �
   const Keys = createRequire(import.meta.url)("../../app/Resources/shortcuts.js");
   for (const os of ["mac", "win"]) for (const r of Keys.helpRows(os)) {
     assert.ok(html.includes(`<tr><td>${r.label}</td>`), os + " " + r.label);
-    for (const k of r.keys.split(/ · | → /)) assert.ok(html.includes(`<kbd>${k}</kbd>`), os + " " + k);
+    for (const k of Keys.keycaps(r.keys)) assert.ok(html.includes(`<kbd>${k}</kbd>`), os + " " + k);
   }
   await s.close();
 });

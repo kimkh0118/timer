@@ -26,7 +26,7 @@ function registerHotkeys() {
   try { keys = require(path.join(WEB, "shortcuts.js")).GLOBAL_KEYS; } catch (e) { return; }
   hotkeyFailed = [];
   for (const k of Object.values(keys)) {
-    if (!k.win) continue;   // 맥 전용 키(⌃⌥←/→: 윈도우에선 Ctrl+Alt+화살표가 화면 회전)
+    if (!k.win) continue;
     const fire = () => js(`window.__hotKey && window.__hotKey(${k.id})`);
     const ok = globalShortcut.register(k.win, fire);
     if (!ok) hotkeyFailed.push(k.id);   // 다른 앱이 이미 쓰는 조합

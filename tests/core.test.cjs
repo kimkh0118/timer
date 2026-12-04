@@ -117,11 +117,14 @@ test("단축키 정의: 겹침·예약 키 없음", () => {
     const win = rows.filter(r => r.scope === "window").flatMap(r => r.window.split(" · ")).filter(Boolean);
     assert.equal(new Set(win).size, win.length, os + " 창 키 중복: " + win);
   }
+  assert.equal(Keys.GLOBAL_KEYS.unitBigger.win, "Control+Alt+Left");
+  assert.equal(Keys.GLOBAL_KEYS.unitSmaller.win, "Control+Alt+Right");
+  assert.equal(Keys.GLOBAL_KEYS.unit.win, undefined);
+  assert.deepEqual(Keys.keycaps("Ctrl+Alt+="), ["Ctrl", "Alt", "="]);
   const ids = Object.values(Keys.GLOBAL_KEYS).map(k => k.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const k of Object.values(Keys.GLOBAL_KEYS).filter(k => k.win)) {
-    assert.match(k.win, /^Control\+Alt\+[A-Z=-]$/);
-    assert.doesNotMatch(k.win, /Up|Down|Left|Right/, "Ctrl+Alt+화살표는 화면 회전");
+    assert.match(k.win, /^Control\+Alt\+(?:[A-Z=-]|Left|Right)$/);
   }
 });
 

@@ -151,7 +151,7 @@ ${reviewsBlock(ctx, p, rv)}
 export function shortcutTable(os) {
   const k = os === "macos" ? "mac" : "win";
   return `<table class="tbl keys"><caption>${OS[os]} 단축키</caption><thead><tr><th scope="col">기능</th><th scope="col">단축키</th></tr></thead><tbody>
-${Keys.helpRows(k).map(r => `<tr><td>${esc(r.label)}</td><td>${r.keys.split(" · ").map(x => x.split(" → ").map(k => `<kbd>${esc(k)}</kbd>`).join(`<span class="then">→</span>`)).join(" ")}</td></tr>`).join("\n")}
+${Keys.helpRows(k).map(r => `<tr><td>${esc(r.label)}</td><td>${Keys.keycaps(r.keys).map(k => `<kbd>${esc(k)}</kbd>`).join('<span class="then" aria-hidden="true">+</span>')}</td></tr>`).join("\n")}
 </tbody></table>
 <p class="meta">${esc(Keys.HELP[k].note)}</p>`;
 }
