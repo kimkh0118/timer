@@ -13,7 +13,7 @@
       "repo": "kimkh0118/timer",
       "icon": "/static/products/timer/icon.png",
       "summary": "화면 구석에 띄워 두는 작고 깔끔한 타이머",
-      "description": "타이머는 맥과 윈도우에서 쓰는 무료 데스크톱 타이머예요. 다른 앱과 키노트·파워포인트 발표 화면 위에 고정해 두고, 어디서나 같은 단축키로 시작·일시정지할 수 있어요. 마지막 5초 카운트다운, 작게 보기, 배경색, 내 소리 추가를 지원해요.",
+      "description": "타이머는 맥과 윈도우에서 쓰는 무료 데스크톱 타이머예요. 다른 앱과 키노트·파워포인트 발표 화면 위에 고정해 두고, 어디서나 ⌃⌥(Ctrl+Alt) 단축키로 시작·멈춤·시간 조절을 할 수 있어요. 마지막 5초 카운트다운, 작게 보기, 색 고르기·투명도·스포이드, 내 소리 추가를 지원해요.",
       "category": "UtilitiesApplication",
       "keywords": [
         "타이머",
@@ -29,7 +29,7 @@
         {
           "icon": "⏱️",
           "title": "바로 맞추는 시간",
-          "text": "−/+로 1분씩, 초를 누르면 1초씩. 숫자를 바로 쳐서 입력해도 돼요."
+          "text": "숫자를 치면 오른쪽부터 채워져요(4·0·0 → 04:00). −/+는 시·분·초 단위로, 꾹 누르면 계속."
         },
         {
           "icon": "📌",
@@ -39,7 +39,7 @@
         {
           "icon": "⌨️",
           "title": "어디서나 같은 단축키",
-          "text": "맥 ⌃⌥S, 윈도우 Ctrl+Alt+S로 어떤 앱에서든 시작·일시정지."
+          "text": "맥 ⌃⌥S·R·↑·↓·←→·M·P, 윈도우 Ctrl+Alt+S 등. 어떤 앱에서든 바로."
         },
         {
           "icon": "🔎",
@@ -53,13 +53,13 @@
         },
         {
           "icon": "🎨",
-          "title": "배경색",
-          "text": "프리셋, 색 고르기, HEX 직접 입력. 글자는 자동으로 잘 보이는 색으로."
+          "title": "색 고르기",
+          "text": "색상 띠·진하기 판·스포이드·투명도. 자주 쓰는 색은 저장하고, 글자는 흰색·검은색 중에서."
         },
         {
           "icon": "🎵",
           "title": "내 소리",
-          "text": "좋아하는 소리 파일을 10개까지 넣어 알람으로 써요."
+          "text": "좋아하는 소리 파일을 10개까지 넣어 알람이나 5초 소리로 써요."
         },
         {
           "icon": "⬆️",
@@ -76,7 +76,7 @@
         },
         {
           "src": "/static/products/timer/settings.png",
-          "alt": "설정 화면: 배경색과 소리 설정",
+          "alt": "설정 화면: 배경색·글자 색과 소리 설정",
           "width": 428,
           "height": 600
         },
@@ -96,7 +96,7 @@
         "windows": {
           "label": "Windows",
           "minOs": "Windows 10 · 11",
-          "arch": "x64 · ARM64 (설치 파일 하나로)"
+          "arch": "x64 (ARM 노트북도 실행 돼요)"
         }
       },
       "assetMap": {
@@ -125,9 +125,62 @@
       },
       "verified": {
         "macos": "macOS 26 (Apple Silicon)에서 설치·실행·재실행·설정 유지 확인",
-        "windows": "Windows 실제 PC·CI 점검 전 (같은 화면 코드를 맥에서 Electron으로 점검)"
+        "windows": "Windows(GitHub CI 실제 윈도우)에서 설치·실행·재실행·설정 유지 확인"
       },
       "releases": [
+        {
+          "version": "2.0.0",
+          "date": "2026-12-04",
+          "notes": [
+            "설정 화면 새 단장: 무지개 칸 → 색 고르기 판(색상 띠·진하기·투명도·스포이드), 자주 쓰는 색 저장·편집",
+            "글자 색을 흰색·검은색 중에서 고를 수 있어요",
+            "시간 입력이 오른쪽부터 채워져요 (4·0·0 → 04:00)",
+            "⌃⌥↑·↓로 더하기·빼기(꾹 누르면 계속), ⌃⌥←·→로 시·분·초 단위 바꾸기",
+            "단위 표시는 바꿀 때만 잠깐, 작게 보기 창에서도",
+            "Dock을 눌렀을 때 창이 깜빡이며 뒤로 가던 문제 수정",
+            "내 소리를 5초 소리로 쓸 때 겹치던 문제 수정",
+            "윈도우 설치 파일 용량을 절반 이하로 줄였어요"
+          ],
+          "url": "https://github.com/kimkh0118/timer/releases/tag/v2.0.0",
+          "files": [
+            {
+              "id": "win-setup",
+              "os": "windows",
+              "name": "Timer-Setup.exe",
+              "kind": "설치 프로그램(EXE)",
+              "primary": true,
+              "size": 74595303,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.0/Timer-Setup.exe"
+            },
+            {
+              "id": "win-zip",
+              "os": "windows",
+              "name": "Timer-Windows-x64.zip",
+              "kind": "설치 없이 쓰는 ZIP (x64)",
+              "primary": false,
+              "size": 101367881,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.0/Timer-Windows-x64.zip"
+            },
+            {
+              "id": "mac-dmg",
+              "os": "macos",
+              "name": "Timer.dmg",
+              "kind": "설치 디스크 이미지(DMG)",
+              "primary": true,
+              "size": 829981,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.0/Timer.dmg"
+            },
+            {
+              "id": "mac-zip",
+              "os": "macos",
+              "name": "Timer.zip",
+              "kind": "압축 파일(ZIP)",
+              "primary": false,
+              "size": 550318,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.0/Timer.zip"
+            }
+          ]
+        },
         {
           "version": "1.8.1",
           "date": "2026-12-01",
@@ -322,36 +375,6 @@
               "url": "https://github.com/kimkh0118/timer/releases/download/v1.6.0/Timer.zip"
             }
           ]
-        },
-        {
-          "version": "1.5.0",
-          "date": "2026-11-25",
-          "notes": [
-            "설정 맨 아래 🎬 엔딩 크레딧: 영화처럼 전체 화면으로 올라가는 제작 크레딧",
-            "누적 다운로드 수 실시간 표시",
-            "다른 앱에서 입력하다 일시정지가 가끔 안 눌리던 문제 수정 포함"
-          ],
-          "url": "https://github.com/kimkh0118/timer/releases/tag/v1.5.0",
-          "files": [
-            {
-              "id": "mac-dmg",
-              "os": "macos",
-              "name": "Timer.dmg",
-              "kind": "설치 디스크 이미지(DMG)",
-              "primary": true,
-              "size": 812048,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v1.5.0/Timer.dmg"
-            },
-            {
-              "id": "mac-zip",
-              "os": "macos",
-              "name": "Timer.zip",
-              "kind": "압축 파일(ZIP)",
-              "primary": false,
-              "size": 478465,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v1.5.0/Timer.zip"
-            }
-          ]
         }
       ],
       "install": {
@@ -371,23 +394,27 @@
         "steps": [
           [
             "시간 맞추기",
-            "숫자를 눌러 7, 130, 10:30처럼 입력. −/+는 1분씩."
+            "시간을 두 번 누르거나 숫자를 바로 쳐요. 오른쪽부터 채워져서 4·0·0이면 04:00."
           ],
           [
             "시작·멈춤",
             "▶ 버튼이나 스페이스. 어디서나 ⌃⌥S / Ctrl+Alt+S."
           ],
           [
+            "더하기·빼기",
+            "⌃⌥↑·↓(윈도우 Ctrl+Alt+±). ⌃⌥←·→로 시·분·초 단위를 바꿔요. 꾹 누르면 계속 바뀌어요."
+          ],
+          [
             "발표 위에 띄우기",
-            "고정(P)을 켜면 슬라이드쇼 위에도 보여요."
+            "고정(⌃⌥P)을 켜면 슬라이드쇼 위에도 보여요."
           ],
           [
             "작게 보기",
-            "M 키로 화면 구석에 작게."
+            "⌃⌥M으로 화면 구석에 작게."
           ],
           [
-            "배경색",
-            "설정에서 프리셋·색 고르기·HEX. 글자색은 자동."
+            "색",
+            "설정 → 무지개 칸에서 색 고르기·스포이드·투명도. 글자 색은 흰색·검은색."
           ],
           [
             "소리",
@@ -397,7 +424,7 @@
         "faq": [
           [
             "단축키가 안 돼요",
-            "다른 앱이 같은 키를 쓰면 도움말에 \"다른 앱이 사용 중\"으로 떠요. 메뉴나 창 안 키를 써 주세요."
+            "맥 시스템이나 다른 앱이 같은 키를 쓰면 단축키 탭에 \"다른 앱이 사용 중\"으로 떠요. 창 안의 버튼을 써 주세요."
           ],
           [
             "설정은 어디에 저장돼요?",
