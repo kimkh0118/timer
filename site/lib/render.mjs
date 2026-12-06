@@ -5,7 +5,7 @@ export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;"
 export const fmtSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 const OS = { macos: "macOS", windows: "Windows" };
 
-function layout(ctx, { title, description, path, body, jsonLd, noindex }) {
+function layout(ctx, { title, description, path, body, jsonLd, noindex, shareImage }) {
   const { site, base } = ctx;
   const url = base + path;
   return `<!doctype html>
@@ -22,6 +22,12 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(url)}">
+${shareImage ? `<meta property="og:image" content="${esc(base + shareImage)}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="개발자 kimkh_0118의 앱과 웹 프로젝트">
+<meta name="twitter:card" content="summary_large_image">` : ""}
 <meta property="og:locale" content="ko_KR">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/png" href="/static/store-idea-app-icon.png">
@@ -110,7 +116,7 @@ export function home(ctx, counts, ratings = {}, view = "apps", projects = []) {
   <p id="empty" class="empty" role="status" hidden>검색 결과가 없어요.</p>
 </section>`;
   return layout(ctx, {
-    title: "개발자 kimkh_0118 — 앱과 웹", description: "kimkh_0118의 앱과 웹 프로젝트, GitHub 링크를 모아 둔 페이지.", path: "/", body,
+    title: "개발자 kimkh_0118 — 앱과 웹", description: "타이머 다운로드와 앱·웹 프로젝트, GitHub 링크를 한곳에서.", path: "/", body, shareImage: "/static/store-share.jpg",
     jsonLd: { "@context": "https://schema.org", "@type": "WebSite", name: site.name, url: ctx.base + "/" },
   });
 }
