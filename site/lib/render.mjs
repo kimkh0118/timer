@@ -68,7 +68,7 @@ export function home(ctx, counts, ratings = {}, view = "apps", projects = []) {
 </li>`;
   }).join("\n");
   const projectTiles = projects.map(p => `<li class="tile" data-search="${esc(`${p.name} ${p.summary}`.toLowerCase())}">
-    <a href="${esc(p.url)}"><span class="tile-body"><strong>${esc(p.name)}</strong><span class="sub">${esc(p.summary)}</span></span><span aria-hidden="true">↗</span></a>
+    <a href="${esc(p.url)}"><span class="tile-body"><strong>${esc(p.name)}</strong><span class="sub">${esc(p.summary)}</span></span><span class="project-action">${web ? "사이트 열기" : "다운로드 보기"} <span aria-hidden="true">↗</span></span></a>
   </li>`).join("");
   const body = `<section class="developer-banner" data-banner aria-label="추천 프로젝트">
   <div class="banner-slide banner-profile" data-slide>
@@ -107,7 +107,7 @@ export function home(ctx, counts, ratings = {}, view = "apps", projects = []) {
       <a href="/#projects"${web ? "" : ' aria-current="page"'}>앱</a>
       <a href="/?view=web#projects"${web ? ' aria-current="page"' : ""}>웹</a>
     </nav>
-    ${ctx.user?.admin ? `<a class="btn" href="/admin/projects?kind=${view}">+ 프로젝트 추가</a>` : ""}
+    ${ctx.user?.admin ? `<a class="btn" href="/admin/projects?kind=${view}">+ ${web ? "웹" : "앱"} 추가</a>` : ""}
     ${web ? "" : `<label class="search"><span class="sr">앱 검색</span><input id="q" type="search" placeholder="앱 이름으로 검색" autocomplete="off"></label>`}
   </div>
   ${web ? `<ul class="tiles"><li class="tile"><a href="/">
@@ -122,17 +122,20 @@ export function home(ctx, counts, ratings = {}, view = "apps", projects = []) {
 }
 
 export function projectForm(ctx, fields = {}, error = "") {
+  const web = fields?.kind === "web";
+  const kind = web ? "web" : "apps";
+  const title = web ? "웹 추가" : "앱 추가";
   const body = `<section class="wrap prose">
-    <h1>프로젝트 추가</h1>
+    <h1>${title}</h1>
     ${error ? `<p class="status err" role="alert">${esc(error)}</p>` : ""}
     <form class="form" action="/admin/projects" method="post">
-      <div class="row"><label for="project-kind">종류</label><select id="project-kind" name="kind"><option value="apps">앱</option><option value="web"${fields?.kind === "web" ? " selected" : ""}>웹</option></select></div>
-      <div class="row"><label for="project-name">이름</label><input id="project-name" name="name" required maxlength="80" value="${esc(fields?.name)}"></div>
+      <input type="hidden" name="kind" value="${kind}">
+      <div class="row"><label for="project-name">${web ? "사이트 이름" : "앱 이름"}</label><input id="project-name" name="name" required maxlength="80" value="${esc(fields?.name)}"></div>
       <div class="row"><label for="project-summary">짧은 설명</label><textarea id="project-summary" name="summary" rows="3" required maxlength="240">${esc(fields?.summary)}</textarea></div>
-      <div class="row"><label for="project-url">프로젝트 주소</label><input id="project-url" name="url" type="url" required maxlength="2048" placeholder="https://" aria-describedby="project-url-help" value="${esc(fields?.url)}"><p class="meta" id="project-url-help">앱은 설치 파일이나 릴리스 주소를, 웹은 사이트 주소를 입력하세요.</p></div>
-      <div class="form-actions"><button class="btn" type="submit">등록하기</button><a class="btn ghost" href="/">취소</a></div>
+      <div class="row"><label for="project-url">${web ? "사이트 주소" : "설치 파일 또는 릴리스 주소"}</label><input id="project-url" name="url" type="url" required maxlength="2048" placeholder="https://" aria-describedby="project-url-help" value="${esc(fields?.url)}"><p class="meta" id="project-url-help">${web ? "방문자가 브라우저에서 열 수 있는 공개 주소를 입력하세요." : "설치 파일의 다운로드 주소나 GitHub Releases 주소를 입력하세요."}</p></div>
+      <div class="form-actions"><button class="btn" type="submit">${web ? "웹 등록" : "앱 등록"}</button><a class="btn ghost" href="${web ? "/?view=web#projects" : "/#projects"}">취소</a></div>
     </form></section>`;
-  return layout(ctx, { title: "프로젝트 추가", description: "프로젝트 등록", path: "/admin/projects", body, noindex: true });
+  return layout(ctx, { title, description: title, path: "/admin/projects", body, noindex: true });
 }
 
 function installButtons(p, r) {

@@ -316,8 +316,11 @@ test("관리자만 앱과 웹 프로젝트를 등록할 수 있어요", async t 
   assert.equal((await site.go(path, post("web", "https://example.org/"))).status, 403);
   assert.equal((await member(path)).status, 403);
   assert.equal((await member(path, post("apps", "https://example.org/"))).status, 403);
-  assert.doesNotMatch(await (await site.go("/")).text(), /프로젝트 추가/);
-  assert.match(await (await admin("/")).text(), /프로젝트 추가/);
+  assert.doesNotMatch(await (await site.go("/")).text(), /admin\/projects\?kind=/);
+  assert.match(await (await admin("/")).text(), /앱 추가/);
+  assert.match(await (await admin("/?view=web")).text(), /웹 추가/);
+  assert.match(await (await admin(path + "?kind=apps")).text(), /설치 파일 또는 릴리스 주소/);
+  assert.match(await (await admin(path + "?kind=web")).text(), /사이트 주소/);
   assert.equal((await admin(path, post("web", "javascript:alert(1)"))).status, 422);
 
   const web = await admin(path, post("web", "https://example.org/"));
