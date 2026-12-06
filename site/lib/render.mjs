@@ -70,9 +70,9 @@ export function home(ctx, counts, ratings = {}, view = "apps", projects = []) {
   const projectTiles = projects.map(p => `<li class="tile" data-search="${esc(`${p.name} ${p.summary}`.toLowerCase())}">
     <a href="${esc(p.url)}"><span class="tile-body"><strong>${esc(p.name)}</strong><span class="sub">${esc(p.summary)}</span></span><span aria-hidden="true">↗</span></a>
   </li>`).join("");
-  const body = `<section class="wrap home-head">
-  <div class="developer-banner">
-    <div class="developer-intro">
+  const body = `<section class="developer-banner" data-banner aria-label="추천 프로젝트">
+  <div class="banner-slide banner-profile" data-slide>
+    <div class="wrap banner-content">
       <p>개발자</p>
       <h1>kimkh_0118</h1>
       <div class="developer-links">
@@ -80,16 +80,25 @@ export function home(ctx, counts, ratings = {}, view = "apps", projects = []) {
         ${timer?.repo ? `<a href="https://github.com/${esc(timer.repo)}">타이머 소스 코드 <span aria-hidden="true">↗</span></a>` : ""}
       </div>
     </div>
-    <div class="banner-rotation" data-banner>
-      <a class="banner-slide" href="https://github.com/${owner}"><span aria-hidden="true">{ }</span><strong>GitHub 프로필</strong></a>
-      ${timer ? '<a class="banner-slide" href="/products/timer" hidden><img src="/static/products/timer/icon.png" alt="" width="60" height="60"><strong>타이머</strong></a>' : ""}
-      <a class="banner-slide" href="/?view=web#projects" hidden><span aria-hidden="true">↗</span><strong>웹 프로젝트</strong></a>
-      <div class="banner-controls" hidden>
-        <button type="button" data-banner-action="prev" aria-label="이전 배너">‹</button>
-        <button type="button" data-banner-action="pause">일시정지</button>
-        <button type="button" data-banner-action="next" aria-label="다음 배너">›</button>
-      </div>
+  </div>
+  ${timer ? `<div class="banner-slide banner-timer" data-slide hidden>
+    <div class="wrap banner-content">
+      <h2>${esc(timer.name)}</h2>
+      <p>${esc(timer.summary)}</p>
+      <div class="developer-links"><a href="/products/timer">타이머 보기</a></div>
     </div>
+  </div>` : ""}
+  <div class="banner-slide banner-web" data-slide hidden>
+    <div class="wrap banner-content">
+      <h2>웹 프로젝트</h2>
+      <div class="developer-links"><a href="/?view=web#projects">웹 둘러보기</a></div>
+    </div>
+  </div>
+  <div class="banner-controls wrap" hidden>
+    <button type="button" class="banner-pause" data-banner-action="pause" aria-label="일시정지">Ⅱ</button>
+    <button type="button" class="banner-dot" data-banner-page="0" aria-label="개발자 배너" aria-current="true"></button>
+    ${timer ? '<button type="button" class="banner-dot" data-banner-page="1" aria-label="타이머 배너"></button>' : ""}
+    <button type="button" class="banner-dot" data-banner-page="${timer ? 2 : 1}" aria-label="웹 프로젝트 배너"></button>
   </div>
 </section>
 <section class="wrap projects" id="projects">

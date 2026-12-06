@@ -44,20 +44,23 @@ small{display:block;color:var(--muted);font-size:13px}
 .btn.google{background:var(--fg);color:var(--bg);border-color:var(--fg)}.g{font:700 16px var(--sans)}
 
 /* 홈 */
-.home-head{padding-top:32px}
-.developer-banner{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,310px);align-items:center;gap:24px;min-height:260px;padding:clamp(22px,5vw,52px);border:1px solid #dddfea;border-radius:22px;background:linear-gradient(115deg,#f8f9ff,#eef2ff);color:#14172c}
-.developer-intro p{margin:0 0 8px;color:#454f76;font-weight:600}
-.developer-banner h1{margin:0;font:700 clamp(29px,6.2vw,68px)/1.08 var(--mono);letter-spacing:-.07em}
-.developer-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
-.developer-links a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid #c5ccdf;border-radius:9px;color:#253356;background:#fff;text-decoration:none;font-size:14px;font-weight:600}
-.developer-links a:hover,.banner-controls button:hover{background:#e8ecff}
-.banner-rotation{min-width:0}
-.banner-slide{display:flex;align-items:center;gap:14px;min-height:110px;padding:16px;border:1px solid #d5daf0;border-radius:16px;background:#fff;color:#20294b;text-decoration:none}
+.developer-banner{position:relative;margin-bottom:32px;color:#111e32}
+.banner-slide{min-height:clamp(285px,28vw,520px);display:grid;align-items:center;background-repeat:no-repeat;background-color:#e8eff8}
 .banner-slide[hidden],.banner-controls[hidden]{display:none}
-.banner-slide>span{display:grid;place-items:center;width:60px;height:60px;flex:none;border-radius:12px;background:#e5eaff;color:#3747a1;font:700 26px var(--mono)}
-.banner-slide img{flex:none;border-radius:12px}
-.banner-controls{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}
-.banner-controls button{min-width:44px;min-height:44px;padding:0 8px;border:1px solid #c5ccdf;border-radius:8px;background:#fff;color:#253356;font:600 14px var(--sans);cursor:pointer}
+.banner-profile{background-image:linear-gradient(90deg,#e9f1fbcf,transparent 70%),url("/static/developer-banner.jpg");background-size:cover;background-position:center}
+.banner-timer{background-image:url("/static/products/timer/main.png"),linear-gradient(112deg,#e8f3f2,#c7e3e5);background-position:right max(5%,calc((100% - 1056px)/2)) center,center;background-size:auto 76%,cover}
+.banner-web{background-image:url("/static/store-idea-app-icon.png"),linear-gradient(112deg,#f7f0e5,#e9ddcf);background-position:right max(8%,calc((100% - 1000px)/2)) center,center;background-size:auto 74%,cover}
+.banner-content{width:100%;padding-top:20px;padding-bottom:76px}
+.banner-content p{margin:0 0 8px;color:#243a52;font-weight:600}
+.banner-content h1,.banner-content h2{margin:0 0 8px;font:700 clamp(35px,6vw,82px)/1.05 var(--sans);letter-spacing:-.055em}
+.developer-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.developer-links a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid #d3daea;border-radius:8px;color:#1b304d;background:#fff;text-decoration:none;font-size:14px;font-weight:600}
+.developer-links a:hover{background:#edf4ff}
+.banner-controls{position:absolute;inset:auto 0 12px;display:flex;gap:0;align-items:center}
+.banner-controls button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
+.banner-controls .banner-pause{background:#152436;color:#fff;font-size:16px;margin-right:4px}
+.banner-dot::before{content:"";width:13px;height:13px;border:2px solid #172d49;border-radius:50%;background:#fff}
+.banner-dot[aria-current]::before{background:#315d9a}
 .project-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
 .project-nav{display:inline-flex;gap:4px;padding:4px;background:var(--bg2);border:1px solid var(--line);border-radius:12px}
 .project-nav a{display:grid;min-width:66px;min-height:44px;place-items:center;padding:0 13px;border-radius:8px;text-decoration:none;font-weight:600}
@@ -195,8 +198,9 @@ pre{white-space:pre-wrap;font:13px var(--mono);color:var(--muted)}
   .wrap{padding-left:18px;padding-right:18px}
   .top .wrap{padding-top:8px;padding-bottom:8px;gap:4px 12px}
   .top nav{gap:4px}.top nav a,.linkish{padding-inline:8px}
-  .home-head{padding-top:22px}
-  .developer-banner{grid-template-columns:1fr;min-height:0;gap:16px}
+  .banner-profile{background-position:60% center}
+  .banner-timer,.banner-web{background-size:auto 43%,cover;background-position:right 12px top 14px,center}
+  .banner-content{padding-top:82px}
   .project-toolbar{flex-wrap:wrap}
   .search{display:block;width:100%}
   .app-head{gap:16px;padding-top:32px}.appicon.big{width:80px;height:80px}

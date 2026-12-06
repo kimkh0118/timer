@@ -24,29 +24,32 @@
   // 배너는 포커스나 포인터가 안에 있을 때 정지해요.
   var banner = document.querySelector("[data-banner]");
   if (banner) {
-    var slides = Array.from(banner.querySelectorAll(".banner-slide"));
+    var slides = Array.from(banner.querySelectorAll("[data-slide]"));
     var controls = banner.querySelector(".banner-controls");
     var pause = controls.querySelector('[data-banner-action="pause"]');
+    var dots = Array.from(controls.querySelectorAll("[data-banner-page]"));
     var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     var index = 0, paused = motion.matches;
-    var show = function (step, animate) {
+    var show = function (next, animate) {
       slides[index].hidden = true;
-      index = (index + step + slides.length) % slides.length;
+      dots[index].removeAttribute("aria-current");
+      index = next;
+      dots[index].setAttribute("aria-current", "true");
       var slide = slides[index];
       slide.hidden = false;
       if (animate && !motion.matches) slide.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
     };
-    var syncPause = function () { pause.textContent = paused ? "재생" : "일시정지"; };
+    var syncPause = function () { pause.textContent = paused ? "▶" : "Ⅱ"; pause.setAttribute("aria-label", paused ? "재생" : "일시정지"); };
     controls.hidden = false;
     syncPause();
     controls.addEventListener("click", function (event) {
       var action = event.target.dataset.bannerAction;
       if (action === "pause") { paused = !paused; syncPause(); }
-      if (action === "prev" || action === "next") show(action === "prev" ? -1 : 1, false);
+      if (event.target.hasAttribute("data-banner-page")) show(Number(event.target.dataset.bannerPage), false);
     });
     motion.addEventListener("change", function () { if (motion.matches) { paused = true; syncPause(); } });
     window.setInterval(function () {
-      if (!paused && !document.hidden && !banner.matches(":hover, :focus-within")) show(1, true);
+      if (!paused && !document.hidden && !banner.matches(":hover, :focus-within")) show((index + 1) % slides.length, true);
     }, 6000);
   }
   // 3) 제품 검색
