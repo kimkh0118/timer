@@ -26,7 +26,7 @@ ${shareImage ? `<meta property="og:image" content="${esc(base + shareImage)}">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="kimkh_0118 · 앱과 웹">
+<meta property="og:image:alt" content="kimkh_0118 스토어">
 <meta name="twitter:card" content="summary_large_image">` : ""}
 <meta property="og:locale" content="ko_KR">
 <meta name="theme-color" content="#ffffff">
@@ -116,7 +116,7 @@ export function home(ctx, counts, ratings = {}, view = "apps", projects = []) {
   <p id="empty" class="empty" role="status" hidden>검색 결과가 없어요.</p>
 </section>`;
   return layout(ctx, {
-    title: "개발자 kimkh_0118 — 앱과 웹", description: "타이머 다운로드와 앱·웹 프로젝트, GitHub 링크를 한곳에서.", path: "/", body, shareImage: "/static/store-share-white.jpg",
+    title: "kimkh_0118 스토어", description: "타이머 다운로드와 앱·웹 프로젝트, GitHub 링크를 한곳에서.", path: "/", body, shareImage: "/static/store-share-title.jpg",
     jsonLd: { "@context": "https://schema.org", "@type": "WebSite", name: site.name, url: ctx.base + "/" },
   });
 }
