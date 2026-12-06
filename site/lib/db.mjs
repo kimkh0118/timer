@@ -51,6 +51,10 @@ export function openDb(dir) {
   // 예전 DB에 로그인·답변 칸을 더해요(이미 있으면 그냥 지나가요).
   const cols = new Set(db.prepare("PRAGMA table_info(inquiries)").all().map(c => c.name));
   for (const [c, t] of [["user_id", "INTEGER"], ["reply", "TEXT"], ["replied_at", "TEXT"]]) if (!cols.has(c)) db.exec(`ALTER TABLE inquiries ADD COLUMN ${c} ${t}`);
+  const projectColumns = new Set(db.prepare("PRAGMA table_info(projects)").all().map(c => c.name));
+  for (const [column, type] of [["image_type", "TEXT"], ["image_data", "BLOB"], ["file_name", "TEXT"], ["file_data", "BLOB"]]) {
+    if (!projectColumns.has(column)) db.exec(`ALTER TABLE projects ADD COLUMN ${column} ${type}`);
+  }
   // 한 번의 다운로드 요청 = 한 트랜잭션. 동시에 들어와도 SQLite가 차례로 더해서 빠지지 않아요.
   const bump = db.prepare(`INSERT INTO downloads (product, version, os, file, count, last_at) VALUES (?, ?, ?, ?, 1, ?)
     ON CONFLICT (product, version, file) DO UPDATE SET count = count + 1, last_at = excluded.last_at`);
@@ -60,11 +64,17 @@ export function openDb(dir) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   const now = () => new Date().toISOString();
   return {
-    projects(kind) {
-      return db.prepare("SELECT name, summary, url FROM projects WHERE kind = ? ORDER BY id DESC").all(kind);
+    projectFile(id) {
+      return db.prepare("SELECT file_name, file_data FROM projects WHERE id = ? AND kind = 'apps'").get(id);
     },
-    addProject(kind, name, summary, url) {
-      return db.prepare("INSERT INTO projects (kind, name, summary, url) VALUES (?, ?, ?, ?) ON CONFLICT (kind, url) DO NOTHING").run(kind, name, summary, url).changes > 0;
+    projectImage(id) {
+      return db.prepare("SELECT image_type, image_data FROM projects WHERE id = ?").get(id);
+    },
+    projects(kind) {
+      return db.prepare("SELECT id, name, summary, url, image_type, file_name FROM projects WHERE kind = ? ORDER BY id DESC").all(kind);
+    },
+    addProject(kind, name, summary, url, imageType = null, imageData = null, fileName = null, fileData = null) {
+      return db.prepare("INSERT INTO projects (kind, name, summary, url, image_type, image_data, file_name, file_data) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (kind, url) DO NOTHING").run(kind, name, summary, url, imageType, imageData, fileName, fileData).changes > 0;
     },
     db,
     countDownload(product, version, os, file) {

@@ -332,3 +332,27 @@ test("관리자만 앱과 웹 프로젝트를 등록할 수 있어요", async t 
   assert.equal((await admin(path, post("apps", "https://example.org/download"))).status, 303);
   assert.match(await (await site.go("/")).text(), /href="https:\/\/example\.org\/download"/);
 });
+
+test("첨부한 앱 설치 파일과 사진이 등록 후 제공돼요", async t => {
+  const site = await boot();
+  t.after(site.close);
+  const admin = site.as(ADMIN);
+  const form = new FormData();
+  form.set("kind", "apps");
+  form.set("name", "업로드 앱");
+  form.set("summary", "설치 파일과 사진");
+  const zip = Uint8Array.of(80, 75, 5, 6, ...new Uint8Array(18));
+  const png = readFileSync(new URL("./../public/products/timer/icon.png", import.meta.url));
+  form.set("installer", new Blob([zip]), "테스트.zip");
+  form.set("photo", new Blob([png], { type: "image/png" }), "photo.png");
+
+  assert.equal((await admin("/admin/projects", { method: "POST", body: form })).status, 303);
+  const html = await (await site.go("/")).text();
+  const file = await site.go(html.match(/href="(\/project-files\/\d+)"/)[1]);
+  assert.match(file.headers.get("content-disposition"), /^attachment;/);
+  assert.deepEqual(new Uint8Array(await file.arrayBuffer()), zip);
+  const image = await site.go(html.match(/src="(\/project-images\/\d+)"/)[1]);
+  assert.equal(image.headers.get("content-type"), "image/png");
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()), png);
+  assert.equal((html.match(/data-banner-page=/g) || []).length, 2);
+});

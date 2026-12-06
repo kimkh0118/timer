@@ -152,16 +152,58 @@ export function createApp(opts) {
         if (p === "/admin/projects") {
           if (!admin) return send(res, 403, "Forbidden", "text/plain");
           let f;
-          try { f = await readFields(req); } catch { return send(res, 400, "Bad Request", "text/plain"); }
+          let photo, installer;
+          try {
+            if (req.headers.get("content-type")?.startsWith("multipart/form-data")) {
+              const limit = 2 * 1024 * 1024 + 32768;
+              const reader = req.body.getReader();
+              const chunks = [];
+              let total = 0;
+              for (;;) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                total += value.byteLength;
+                if (total > limit) { await reader.cancel(); throw new Error("too big"); }
+                chunks.push(value);
+              }
+              const bytes = new Blob(chunks);
+              const form = await new Response(bytes, { headers: { "Content-Type": req.headers.get("content-type") } }).formData();
+              f = Object.fromEntries(form);
+              photo = form.get("photo");
+              installer = form.get("installer");
+            } else f = await readFields(req);
+          } catch {
+            return page(res, R.projectForm(c, {}, "사진과 설치 파일의 합계는 1.8MB 이하여야 해요."), 422);
+          }
           const kind = f?.kind, name = String(f?.name ?? "").trim(), summary = String(f?.summary ?? "").trim();
           const link = String(f?.url ?? "").trim();
+          const hasInstaller = kind === "apps" && installer?.size > 0;
+          const fileName = hasInstaller ? installer.name : null;
           let target;
           try { target = new URL(link); } catch {}
           if (!["apps", "web"].includes(kind) || !name || name.length > 80 || !summary || summary.length > 240 ||
-              link.length > 2048 || target?.protocol !== "https:" || target.username || target.password) {
-            return page(res, R.projectForm(c, f, "종류, 이름, 설명과 올바른 HTTPS 주소를 입력해 주세요."), 422);
+              link.length > 2048 || (!hasInstaller && (target?.protocol !== "https:" || target.username || target.password))) {
+            return page(res, R.projectForm(c, f, "이름과 설명을 입력하고 설치 파일을 선택하거나 HTTPS 주소를 입력해 주세요."), 422);
           }
-          if (!(await store.addProject(kind, name, summary, target.href))) {
+          if ((photo?.size || 0) + (hasInstaller ? installer.size : 0) > 1800000) {
+            return page(res, R.projectForm(c, f, "사진과 설치 파일의 합계는 1.8MB 이하여야 해요. 큰 파일은 릴리스 주소로 연결하세요."), 422);
+          }
+          if (hasInstaller && (fileName.length > 180 || !/\.(zip|dmg|pkg|exe|msi)$/i.test(fileName))) {
+            return page(res, R.projectForm(c, f, "ZIP, DMG, PKG, EXE 또는 MSI 파일을 선택해 주세요."), 422);
+          }
+          const fileData = hasInstaller ? new Uint8Array(await installer.arrayBuffer()) : null;
+          let imageData = null, imageType = null;
+          if (photo?.size) {
+            const bytes = new Uint8Array(await photo.arrayBuffer());
+            const png = bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((n,i) => n === bytes[i]);
+            const jpeg = bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+            if (bytes.length > 1900 * 1024 || !(png || jpeg)) {
+              return page(res, R.projectForm(c, f, "사진은 2MB 이하의 PNG 또는 JPEG 파일을 선택해 주세요."), 422);
+            }
+            imageType = png ? "image/png" : "image/jpeg";
+            imageData = bytes;
+          }
+          if (!(await store.addProject(kind, name, summary, hasInstaller ? `upload:${newId()}` : target.href, imageType, imageData, fileName, fileData))) {
             return page(res, R.projectForm(c, f, "이 종류에 같은 주소가 이미 등록되어 있어요."), 409);
           }
           return redirect(res, kind === "web" ? "/?view=web#projects" : "/#projects");
@@ -254,6 +296,19 @@ export function createApp(opts) {
       if (p === "/support") return page(res, R.support(c, Object.fromEntries(url.searchParams)));
       if (p === "/sitemap.xml") return send(res, 200, sitemap(), "application/xml; charset=utf-8");
       if (p === "/robots.txt") return send(res, 200, `User-agent: *\nAllow: /\nDisallow: /download/\nDisallow: /admin\nDisallow: /api/\nDisallow: /me/\nDisallow: /auth/\nDisallow: /login\n\nSitemap: ${base}/sitemap.xml\n`, "text/plain; charset=utf-8");
+      if ((m = /^\/project-images\/(\d+)$/.exec(p))) {
+        const image = await store.projectImage(Number(m[1]));
+        if (!image?.image_data) return send(res, 404, "", "text/plain");
+        return send(res, 200, head ? null : new Uint8Array(image.image_data), image.image_type, { "Cache-Control": "public, max-age=86400" });
+      }
+      if ((m = /^\/project-files\/(\d+)$/.exec(p))) {
+        const file = await store.projectFile(Number(m[1]));
+        if (!file?.file_data) return send(res, 404, "", "text/plain");
+        const filename = encodeURIComponent(file.file_name).replace(/['()*]/g, ch => "%" + ch.charCodeAt(0).toString(16));
+        return send(res, 200, head ? null : new Uint8Array(file.file_data), "application/octet-stream", {
+          "Content-Disposition": `attachment; filename*=UTF-8''${filename}`,
+        });
+      }
       if (p === "/healthz") return send(res, 200, "ok", "text/plain");
       if (p.startsWith("/static/")) {
         const rel = p.slice(8);

@@ -5,11 +5,15 @@ export function d1Store(db) {
   const first = (sql, ...a) => db.prepare(sql).bind(...a).first();
   const run = (sql, ...a) => db.prepare(sql).bind(...a).run();
   return {
-    projects(kind) {
-      return all("SELECT name, summary, url FROM projects WHERE kind = ? ORDER BY id DESC", kind);
+    projectFile(id) { return first("SELECT file_name, file_data FROM projects WHERE id = ? AND kind = 'apps'", id); },
+    projectImage(id) {
+      return first("SELECT image_type, image_data FROM projects WHERE id = ?", id);
     },
-    async addProject(kind, name, summary, url) {
-      const result = await run("INSERT INTO projects (kind, name, summary, url) VALUES (?, ?, ?, ?) ON CONFLICT (kind, url) DO NOTHING", kind, name, summary, url);
+    projects(kind) {
+      return all("SELECT id, name, summary, url, image_type, file_name FROM projects WHERE kind = ? ORDER BY id DESC", kind);
+    },
+    async addProject(kind, name, summary, url, imageType = null, imageData = null, fileName = null, fileData = null) {
+      const result = await run("INSERT INTO projects (kind, name, summary, url, image_type, image_data, file_name, file_data) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (kind, url) DO NOTHING", kind, name, summary, url, imageType, imageData?.buffer ?? null, fileName, fileData?.buffer ?? null);
       return result.meta.changes > 0;
     },
     async countDownload(product, version, os, file) {

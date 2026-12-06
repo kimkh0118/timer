@@ -68,7 +68,7 @@ export function home(ctx, counts, ratings = {}, view = "apps", projects = []) {
 </li>`;
   }).join("\n");
   const projectTiles = projects.map(p => `<li class="tile" data-search="${esc(`${p.name} ${p.summary}`.toLowerCase())}">
-    <a href="${esc(p.url)}"><span class="tile-body"><strong>${esc(p.name)}</strong><span class="sub">${esc(p.summary)}</span></span><span class="project-action">${web ? "사이트 열기" : "다운로드 보기"} <span aria-hidden="true">↗</span></span></a>
+    <a href="${p.file_name ? `/project-files/${p.id}` : esc(p.url)}">${p.image_type ? `<img class="project-photo" src="/project-images/${p.id}" width="88" height="68" alt="" loading="lazy">` : ""}<span class="tile-body"><strong>${esc(p.name)}</strong><span class="sub">${esc(p.summary)}</span></span><span class="project-action">${web ? "사이트 열기" : p.file_name ? "다운로드" : "다운로드 보기"} <span aria-hidden="true">↗</span></span></a>
   </li>`).join("");
   const body = `<section class="developer-banner" data-banner aria-label="추천 프로젝트">
   <div class="banner-slide banner-profile" data-slide>
@@ -88,17 +88,10 @@ export function home(ctx, counts, ratings = {}, view = "apps", projects = []) {
       <div class="developer-links"><a href="/products/timer">타이머 보기</a></div>
     </div>
   </div>` : ""}
-  <div class="banner-slide banner-web" data-slide hidden>
-    <div class="wrap banner-content">
-      <h2>웹 프로젝트</h2>
-      <div class="developer-links"><a href="/?view=web#projects">웹 둘러보기</a></div>
-    </div>
-  </div>
   <div class="banner-controls wrap" hidden>
     <button type="button" class="banner-pause" data-banner-action="pause" aria-label="일시정지">Ⅱ</button>
     <button type="button" class="banner-dot" data-banner-page="0" aria-label="개발자 배너" aria-current="true"></button>
     ${timer ? '<button type="button" class="banner-dot" data-banner-page="1" aria-label="타이머 배너"></button>' : ""}
-    <button type="button" class="banner-dot" data-banner-page="${timer ? 2 : 1}" aria-label="웹 프로젝트 배너"></button>
   </div>
 </section>
 <section class="wrap projects" id="projects">
@@ -128,11 +121,14 @@ export function projectForm(ctx, fields = {}, error = "") {
   const body = `<section class="wrap prose">
     <h1>${title}</h1>
     ${error ? `<p class="status err" role="alert">${esc(error)}</p>` : ""}
-    <form class="form" action="/admin/projects" method="post">
+    <form class="form" action="/admin/projects" method="post" enctype="multipart/form-data" data-project-form>
       <input type="hidden" name="kind" value="${kind}">
       <div class="row"><label for="project-name">${web ? "사이트 이름" : "앱 이름"}</label><input id="project-name" name="name" required maxlength="80" value="${esc(fields?.name)}"></div>
       <div class="row"><label for="project-summary">짧은 설명</label><textarea id="project-summary" name="summary" rows="3" required maxlength="240">${esc(fields?.summary)}</textarea></div>
-      <div class="row"><label for="project-url">${web ? "사이트 주소" : "설치 파일 또는 릴리스 주소"}</label><input id="project-url" name="url" type="url" required maxlength="2048" placeholder="https://" aria-describedby="project-url-help" value="${esc(fields?.url)}"><p class="meta" id="project-url-help">${web ? "방문자가 브라우저에서 열 수 있는 공개 주소를 입력하세요." : "설치 파일의 다운로드 주소나 GitHub Releases 주소를 입력하세요."}</p></div>
+      <div class="row"><label for="project-url">${web ? "사이트 주소" : "설치 파일 또는 릴리스 주소"}</label><input id="project-url" name="url" type="url"${web ? " required" : ""} maxlength="2048" placeholder="https://" aria-describedby="project-url-help" value="${esc(fields?.url)}"><p class="meta" id="project-url-help">${web ? "방문자가 브라우저에서 열 수 있는 공개 주소를 입력하세요." : "설치 파일의 다운로드 주소나 GitHub Releases 주소를 입력하세요."}</p></div>
+      ${web ? "" : `<div class="row"><label for="project-installer">설치 파일 직접 올리기</label><input id="project-installer" name="installer" type="file" accept=".zip,.dmg,.pkg,.exe,.msi" aria-describedby="project-upload-help"></div>`}
+      <div class="row"><label for="project-photo">대표 사진 (선택)</label><input id="project-photo" name="photo" type="file" accept="image/png,image/jpeg" aria-describedby="project-upload-help"><img class="project-photo-preview" alt="선택한 대표 사진" hidden></div>
+      <p class="meta" id="project-upload-help">${web ? "PNG 또는 JPG 사진은 1.8MB까지 올릴 수 있어요." : "설치 파일과 사진을 합쳐 1.8MB까지 직접 올릴 수 있어요. 더 큰 설치 파일은 릴리스 주소를 입력하세요."}</p>
       <div class="form-actions"><button class="btn" type="submit">${web ? "웹 등록" : "앱 등록"}</button><a class="btn ghost" href="${web ? "/?view=web#projects" : "/#projects"}">취소</a></div>
     </form></section>`;
   return layout(ctx, { title, description: title, path: "/admin/projects", body, noindex: true });

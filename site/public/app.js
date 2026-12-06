@@ -23,7 +23,7 @@
   });
   // 배너는 포커스나 포인터가 안에 있을 때 정지해요.
   var banner = document.querySelector("[data-banner]");
-  if (banner) {
+  if (banner && banner.querySelectorAll("[data-slide]").length > 1) {
     var slides = Array.from(banner.querySelectorAll("[data-slide]"));
     var controls = banner.querySelector(".banner-controls");
     var pause = controls.querySelector('[data-banner-action="pause"]');
@@ -37,7 +37,7 @@
       dots[index].setAttribute("aria-current", "true");
       var slide = slides[index];
       slide.hidden = false;
-      if (animate && !motion.matches) slide.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+      if (animate && !motion.matches) slide.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
     };
     var syncPause = function () { pause.textContent = paused ? "▶" : "Ⅱ"; pause.setAttribute("aria-label", paused ? "재생" : "일시정지"); };
     controls.hidden = false;
@@ -45,12 +45,36 @@
     controls.addEventListener("click", function (event) {
       var action = event.target.dataset.bannerAction;
       if (action === "pause") { paused = !paused; syncPause(); }
-      if (event.target.hasAttribute("data-banner-page")) show(Number(event.target.dataset.bannerPage), false);
+      if (event.target.hasAttribute("data-banner-page")) show(Number(event.target.dataset.bannerPage), event.detail > 0);
     });
     motion.addEventListener("change", function () { if (motion.matches) { paused = true; syncPause(); } });
     window.setInterval(function () {
       if (!paused && !document.hidden && !banner.matches(":hover, :focus-within")) show((index + 1) % slides.length, true);
     }, 6000);
+  }
+  var projectForm = document.querySelector("[data-project-form]");
+  if (projectForm) {
+    var photo = projectForm.elements.photo;
+    var preview = projectForm.querySelector(".project-photo-preview");
+    var previewUrl;
+    photo.addEventListener("change", function () {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      preview.hidden = !photo.files.length;
+      if (!preview.hidden) {
+        previewUrl = URL.createObjectURL(photo.files[0]);
+        preview.src = previewUrl;
+      } else preview.removeAttribute("src");
+    });
+    projectForm.addEventListener("submit", function () {
+      var submit = projectForm.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      submit.textContent = "저장 중…";
+    });
+    window.addEventListener("pageshow", function () {
+      var submit = projectForm.querySelector('button[type="submit"]');
+      submit.disabled = false;
+      submit.textContent = projectForm.elements.kind.value === "web" ? "웹 등록" : "앱 등록";
+    });
   }
   // 3) 제품 검색
   var q = document.getElementById("q");
