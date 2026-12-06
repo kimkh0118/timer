@@ -220,7 +220,7 @@ export function createApp(opts) {
       }
       if (p === "/") {
         const ratings = {}; for (const x of catalog.products) ratings[x.slug] = await store.ratingSummary(x.slug);
-        return send(res, 200, head ? "" : R.home(c, await totals(), ratings));
+        return send(res, 200, head ? "" : R.home(c, await totals(), ratings, url.searchParams.get("view")));
       }
       if ((m = /^\/products\/([a-z0-9-]+)$/.exec(p)) && bySlug.has(m[1])) {
         const mine = user ? (await store.reviews(m[1], 1000)).find(r => r.user_id === user.id) : null;

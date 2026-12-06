@@ -25,7 +25,7 @@
   var q = document.getElementById("q");
   if (q) q.addEventListener("input", function () {
     var t = q.value.trim().toLowerCase(), n = 0;
-    document.querySelectorAll("#cards .card").forEach(function (c) { var hit = !t || c.dataset.search.indexOf(t) >= 0; c.hidden = !hit; if (hit) n++; });
+    document.querySelectorAll("#cards [data-search]").forEach(function (c) { var hit = !t || c.dataset.search.indexOf(t) >= 0; c.hidden = !hit; if (hit) n++; });
     document.getElementById("empty").hidden = n > 0;
   });
   // 4) 오류 문의: 화면을 떠나지 않고 결과 표시

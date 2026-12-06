@@ -1,0 +1,51 @@
+{
+  "slug": "example-app",
+  "name": "앱 이름",
+  "nameEn": "Example App",
+  "repo": "owner/repo",
+  "icon": "/static/products/example-app/icon.png",
+  "summary": "누가 어떤 상황에서 쓰는 앱인지 한 줄로 적어요.",
+  "description": "앱이 해결하는 문제와 대표 기능을 두 문장으로 소개해요.",
+  "category": "UtilitiesApplication",
+  "keywords": ["앱 이름", "대표 검색어"],
+  "features": [
+    {
+      "title": "기능 이름",
+      "text": "어떻게 조작하고 어떤 결과를 얻는지 한두 문장으로 적어요."
+    }
+  ],
+  "screenshots": [
+    {
+      "title": "기본 화면",
+      "src": "/static/products/example-app/main.png",
+      "alt": "화면에서 보이는 주요 요소와 상태를 설명해요.",
+      "width": 1280,
+      "height": 800
+    }
+  ],
+  "platforms": {
+    "macos": {
+      "label": "macOS",
+      "minOs": "실제 최소 지원 버전",
+      "arch": "실제 지원 아키텍처"
+    }
+  },
+  "assetMap": {
+    "Example-App.dmg": {
+      "id": "mac-dmg",
+      "os": "macos",
+      "kind": "설치 디스크 이미지(DMG)",
+      "primary": true
+    }
+  },
+  "verified": {},
+  "releases": [],
+  "install": {
+    "macos": ["실제 설치 순서를 적어요."]
+  },
+  "guide": {
+    "intro": "앱을 처음 사용하는 사람에게 필요한 안내를 적어요.",
+    "steps": [["첫 단계", "실제 메뉴나 버튼 이름을 사용해 설명해요."]],
+    "faq": [["자주 묻는 질문", "짧은 답변을 적어요."]]
+  }
+}
