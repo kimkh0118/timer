@@ -149,6 +149,23 @@ export function createApp(opts) {
         // 다른 사이트에서 몰래 보내는 요청 막기
         const origin = req.headers.get("origin"), host = req.headers.get("host");
         if (origin && origin !== new URL(base).origin && origin !== `http://${host}` && origin !== `https://${host}`) return send(res, 403, "Forbidden", "text/plain");
+        if (p === "/admin/projects") {
+          if (!admin) return send(res, 403, "Forbidden", "text/plain");
+          let f;
+          try { f = await readFields(req); } catch { return send(res, 400, "Bad Request", "text/plain"); }
+          const kind = f?.kind, name = String(f?.name ?? "").trim(), summary = String(f?.summary ?? "").trim();
+          const link = String(f?.url ?? "").trim();
+          let target;
+          try { target = new URL(link); } catch {}
+          if (!["apps", "web"].includes(kind) || !name || name.length > 80 || !summary || summary.length > 240 ||
+              link.length > 2048 || target?.protocol !== "https:" || target.username || target.password) {
+            return page(res, R.projectForm(c, f, "종류, 이름, 설명과 올바른 HTTPS 주소를 입력해 주세요."), 422);
+          }
+          if (!(await store.addProject(kind, name, summary, target.href))) {
+            return page(res, R.projectForm(c, f, "이 종류에 같은 주소가 이미 등록되어 있어요."), 409);
+          }
+          return redirect(res, kind === "web" ? "/?view=web#projects" : "/#projects");
+        }
         if (p === "/support") return await handleSupport(req, res, user);
         if (p === "/logout") {
           if (cookies.sid) await store.deleteSession(cookies.sid);
@@ -209,6 +226,11 @@ export function createApp(opts) {
         if (!user) return redirect(res, "/login?next=/me/inquiries");
         return page(res, R.myInquiries(c, await store.inquiriesOf(user.id)));
       }
+      if (p === "/admin/projects") {
+        if (!user) return redirect(res, "/login?next=%2Fadmin%2Fprojects");
+        if (!admin) return send(res, 403, "Forbidden", "text/plain");
+        return page(res, R.projectForm(c, { kind: url.searchParams.get("kind") }));
+      }
       // ── 관리자 ──
       if (p === "/admin" || p === "/stats" || p === "/api/stats" || p === "/admin/inquiries.json") {
         if (!user) return p.startsWith("/api") || p.endsWith(".json") ? send(res, 401, "{}", "application/json") : redirect(res, `/login?next=${encodeURIComponent(p)}`);
@@ -220,7 +242,9 @@ export function createApp(opts) {
       }
       if (p === "/") {
         const ratings = {}; for (const x of catalog.products) ratings[x.slug] = await store.ratingSummary(x.slug);
-        return send(res, 200, head ? "" : R.home(c, await totals(), ratings, url.searchParams.get("view")));
+        const view = url.searchParams.get("view") === "web" ? "web" : "apps";
+        return send(res, 200, head ? "" : R.home(c, await totals(), ratings, view, await store.projects(view)), undefined,
+          { "Cache-Control": "private, no-cache" });
       }
       if ((m = /^\/products\/([a-z0-9-]+)$/.exec(p)) && bySlug.has(m[1])) {
         const mine = user ? (await store.reviews(m[1], 1000)).find(r => r.user_id === user.id) : null;

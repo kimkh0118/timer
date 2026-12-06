@@ -53,7 +53,7 @@ const dl = (p, r, f) => `/download/${p.slug}/${r.version}/${f.id}`;
 const n = x => (x || 0).toLocaleString("ko-KR");
 const short = c => c >= 10000 ? (c / 10000).toFixed(c >= 100000 ? 0 : 1).replace(/\.0$/, "") + "만" : n(c);
 
-export function home(ctx, counts, ratings = {}, view = "apps") {
+export function home(ctx, counts, ratings = {}, view = "apps", projects = []) {
   const { site, catalog } = ctx;
   const web = view === "web";
   const owner = encodeURIComponent(site.repoOwner);
@@ -67,17 +67,29 @@ export function home(ctx, counts, ratings = {}, view = "apps") {
   </a>
 </li>`;
   }).join("\n");
+  const projectTiles = projects.map(p => `<li class="tile" data-search="${esc(`${p.name} ${p.summary}`.toLowerCase())}">
+    <a href="${esc(p.url)}"><span class="tile-body"><strong>${esc(p.name)}</strong><span class="sub">${esc(p.summary)}</span></span><span aria-hidden="true">↗</span></a>
+  </li>`).join("");
   const body = `<section class="wrap home-head">
   <div class="developer-banner">
     <div class="developer-intro">
       <p>개발자</p>
-      <h1>${esc(site.repoOwner)}</h1>
+      <h1>kimkh_0118</h1>
       <div class="developer-links">
         <a href="https://github.com/${owner}">GitHub 프로필 <span aria-hidden="true">↗</span></a>
         ${timer?.repo ? `<a href="https://github.com/${esc(timer.repo)}">타이머 소스 코드 <span aria-hidden="true">↗</span></a>` : ""}
       </div>
     </div>
-    <div class="developer-mark" aria-hidden="true">&lt;/&gt;</div>
+    <div class="banner-rotation" data-banner>
+      <a class="banner-slide" href="https://github.com/${owner}"><span aria-hidden="true">{ }</span><strong>GitHub 프로필</strong></a>
+      ${timer ? '<a class="banner-slide" href="/products/timer" hidden><img src="/static/products/timer/icon.png" alt="" width="60" height="60"><strong>타이머</strong></a>' : ""}
+      <a class="banner-slide" href="/?view=web#projects" hidden><span aria-hidden="true">↗</span><strong>웹 프로젝트</strong></a>
+      <div class="banner-controls" hidden>
+        <button type="button" data-banner-action="prev" aria-label="이전 배너">‹</button>
+        <button type="button" data-banner-action="pause">일시정지</button>
+        <button type="button" data-banner-action="next" aria-label="다음 배너">›</button>
+      </div>
+    </div>
   </div>
 </section>
 <section class="wrap projects" id="projects">
@@ -86,17 +98,32 @@ export function home(ctx, counts, ratings = {}, view = "apps") {
       <a href="/#projects"${web ? "" : ' aria-current="page"'}>앱</a>
       <a href="/?view=web#projects"${web ? ' aria-current="page"' : ""}>웹</a>
     </nav>
+    ${ctx.user?.admin ? `<a class="btn" href="/admin/projects?kind=${view}">+ 프로젝트 추가</a>` : ""}
     ${web ? "" : `<label class="search"><span class="sr">앱 검색</span><input id="q" type="search" placeholder="앱 이름으로 검색" autocomplete="off"></label>`}
   </div>
   ${web ? `<ul class="tiles"><li class="tile"><a href="/">
     <img class="appicon" src="/static/store-idea-app-icon.png" alt="" width="72" height="72">
     <span class="tile-body"><strong>앱 스토어</strong><span class="sub">앱을 둘러보고 설치 파일을 받을 수 있는 웹사이트</span></span>
-  </a></li></ul>` : `<ul class="tiles" id="cards">${tiles}</ul><p id="empty" class="empty" role="status" hidden>찾는 앱이 없어요.</p>`}
+  </a></li>${projectTiles}</ul>` : `<ul class="tiles" id="cards">${tiles}${projectTiles}</ul><p id="empty" class="empty" role="status" hidden>찾는 앱이 없어요.</p>`}
 </section>`;
   return layout(ctx, {
-    title: `개발자 ${site.repoOwner} — 앱과 웹`, description: `${site.repoOwner}의 앱과 웹 프로젝트, GitHub 링크를 모아 둔 페이지.`, path: "/", body,
+    title: "개발자 kimkh_0118 — 앱과 웹", description: "kimkh_0118의 앱과 웹 프로젝트, GitHub 링크를 모아 둔 페이지.", path: "/", body,
     jsonLd: { "@context": "https://schema.org", "@type": "WebSite", name: site.name, url: ctx.base + "/" },
   });
+}
+
+export function projectForm(ctx, fields = {}, error = "") {
+  const body = `<section class="wrap prose">
+    <h1>프로젝트 추가</h1>
+    ${error ? `<p class="status err" role="alert">${esc(error)}</p>` : ""}
+    <form class="form" action="/admin/projects" method="post">
+      <div class="row"><label for="project-kind">종류</label><select id="project-kind" name="kind"><option value="apps">앱</option><option value="web"${fields?.kind === "web" ? " selected" : ""}>웹</option></select></div>
+      <div class="row"><label for="project-name">이름</label><input id="project-name" name="name" required maxlength="80" value="${esc(fields?.name)}"></div>
+      <div class="row"><label for="project-summary">짧은 설명</label><textarea id="project-summary" name="summary" rows="3" required maxlength="240">${esc(fields?.summary)}</textarea></div>
+      <div class="row"><label for="project-url">프로젝트 주소</label><input id="project-url" name="url" type="url" required maxlength="2048" placeholder="https://" aria-describedby="project-url-help" value="${esc(fields?.url)}"><p class="meta" id="project-url-help">앱은 설치 파일이나 릴리스 주소를, 웹은 사이트 주소를 입력하세요.</p></div>
+      <div class="form-actions"><button class="btn" type="submit">등록하기</button><a class="btn ghost" href="/">취소</a></div>
+    </form></section>`;
+  return layout(ctx, { title: "프로젝트 추가", description: "프로젝트 등록", path: "/admin/projects", body, noindex: true });
 }
 
 function installButtons(p, r) {

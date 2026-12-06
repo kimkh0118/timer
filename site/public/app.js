@@ -21,6 +21,34 @@
     tabs.addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) show(b.dataset.tab); });
     show(os || "macos");
   });
+  // 배너는 포커스나 포인터가 안에 있을 때 정지해요.
+  var banner = document.querySelector("[data-banner]");
+  if (banner) {
+    var slides = Array.from(banner.querySelectorAll(".banner-slide"));
+    var controls = banner.querySelector(".banner-controls");
+    var pause = controls.querySelector('[data-banner-action="pause"]');
+    var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    var index = 0, paused = motion.matches;
+    var show = function (step, animate) {
+      slides[index].hidden = true;
+      index = (index + step + slides.length) % slides.length;
+      var slide = slides[index];
+      slide.hidden = false;
+      if (animate && !motion.matches) slide.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+    };
+    var syncPause = function () { pause.textContent = paused ? "재생" : "일시정지"; };
+    controls.hidden = false;
+    syncPause();
+    controls.addEventListener("click", function (event) {
+      var action = event.target.dataset.bannerAction;
+      if (action === "pause") { paused = !paused; syncPause(); }
+      if (action === "prev" || action === "next") show(action === "prev" ? -1 : 1, false);
+    });
+    motion.addEventListener("change", function () { if (motion.matches) { paused = true; syncPause(); } });
+    window.setInterval(function () {
+      if (!paused && !document.hidden && !banner.matches(":hover, :focus-within")) show(1, true);
+    }, 6000);
+  }
   // 3) 제품 검색
   var q = document.getElementById("q");
   if (q) q.addEventListener("input", function () {

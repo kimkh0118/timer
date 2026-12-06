@@ -39,6 +39,14 @@ export function openDb(dir) {
       app_version TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
       PRIMARY KEY (product, user_id)
     );
+    CREATE TABLE IF NOT EXISTS projects (
+      id INTEGER PRIMARY KEY,
+      kind TEXT NOT NULL CHECK (kind IN ('apps', 'web')),
+      name TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      url TEXT NOT NULL,
+      UNIQUE (kind, url)
+    );
   `);
   // 예전 DB에 로그인·답변 칸을 더해요(이미 있으면 그냥 지나가요).
   const cols = new Set(db.prepare("PRAGMA table_info(inquiries)").all().map(c => c.name));
@@ -52,6 +60,12 @@ export function openDb(dir) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   const now = () => new Date().toISOString();
   return {
+    projects(kind) {
+      return db.prepare("SELECT name, summary, url FROM projects WHERE kind = ? ORDER BY id DESC").all(kind);
+    },
+    addProject(kind, name, summary, url) {
+      return db.prepare("INSERT INTO projects (kind, name, summary, url) VALUES (?, ?, ?, ?) ON CONFLICT (kind, url) DO NOTHING").run(kind, name, summary, url).changes > 0;
+    },
     db,
     countDownload(product, version, os, file) {
       const now = new Date().toISOString();

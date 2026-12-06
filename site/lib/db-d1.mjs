@@ -5,6 +5,13 @@ export function d1Store(db) {
   const first = (sql, ...a) => db.prepare(sql).bind(...a).first();
   const run = (sql, ...a) => db.prepare(sql).bind(...a).run();
   return {
+    projects(kind) {
+      return all("SELECT name, summary, url FROM projects WHERE kind = ? ORDER BY id DESC", kind);
+    },
+    async addProject(kind, name, summary, url) {
+      const result = await run("INSERT INTO projects (kind, name, summary, url) VALUES (?, ?, ?, ?) ON CONFLICT (kind, url) DO NOTHING", kind, name, summary, url);
+      return result.meta.changes > 0;
+    },
     async countDownload(product, version, os, file) {
       const t = now();
       // batch = 한 트랜잭션: 두 줄이 함께 더해져요.

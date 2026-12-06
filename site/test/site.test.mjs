@@ -300,3 +300,32 @@ test("정적 파일과 경로 탈출 방지", async () => {
   assert.equal((await s.go("/", { method: "DELETE" })).status, 405);
   await s.close();
 });
+
+test("관리자만 앱과 웹 프로젝트를 등록할 수 있어요", async t => {
+  const site = await boot();
+  t.after(site.close);
+  const path = "/admin/projects";
+  const member = site.as("member@example.com");
+  const admin = site.as(ADMIN);
+  const post = (kind, url) => ({
+    method: "POST",
+    body: new URLSearchParams({ kind, url, name: "등록한 프로젝트", summary: "프로젝트 설명" }),
+  });
+
+  assert.equal((await site.go(path)).status, 303);
+  assert.equal((await site.go(path, post("web", "https://example.org/"))).status, 403);
+  assert.equal((await member(path)).status, 403);
+  assert.equal((await member(path, post("apps", "https://example.org/"))).status, 403);
+  assert.doesNotMatch(await (await site.go("/")).text(), /프로젝트 추가/);
+  assert.match(await (await admin("/")).text(), /프로젝트 추가/);
+  assert.equal((await admin(path, post("web", "javascript:alert(1)"))).status, 422);
+
+  const web = await admin(path, post("web", "https://example.org/"));
+  assert.equal(web.status, 303);
+  assert.match(web.headers.get("location"), /view=web/);
+  assert.equal((await admin(path, post("web", "https://example.org"))).status, 409);
+  assert.match(await (await site.go("/?view=web")).text(), /href="https:\/\/example\.org\/"/);
+  assert.doesNotMatch(await (await site.go("/")).text(), /등록한 프로젝트/);
+  assert.equal((await admin(path, post("apps", "https://example.org/download"))).status, 303);
+  assert.match(await (await site.go("/")).text(), /href="https:\/\/example\.org\/download"/);
+});
