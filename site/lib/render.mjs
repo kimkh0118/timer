@@ -100,13 +100,14 @@ export function home(ctx, counts, ratings = {}, view = "apps", projects = []) {
       <a href="/#projects"${web ? "" : ' aria-current="page"'}>앱</a>
       <a href="/?view=web#projects"${web ? ' aria-current="page"' : ""}>웹</a>
     </nav>
-    ${ctx.user?.admin ? `<a class="btn" href="/admin/projects?kind=${view}">+ ${web ? "웹" : "앱"} 추가</a>` : ""}
-    ${web ? "" : `<label class="search"><span class="sr">앱 검색</span><input id="q" type="search" placeholder="앱 이름으로 검색" autocomplete="off"></label>`}
+    <label class="search"><span class="sr">프로젝트 검색</span><input id="q" type="search" placeholder="프로젝트 검색" autocomplete="off"></label>
+    ${ctx.user?.admin ? `<a class="btn project-add" href="/admin/projects?kind=${view}">+ ${web ? "웹" : "앱"} 추가</a>` : ""}
   </div>
-  ${web ? `<ul class="tiles"><li class="tile"><a href="/">
+  <ul class="tiles" id="cards">${web ? `<li class="tile" data-search="앱 스토어 설치 파일 다운로드"><a href="/">
     <img class="appicon" src="/static/store-idea-app-icon.png" alt="" width="72" height="72">
     <span class="tile-body"><strong>앱 스토어</strong><span class="sub">앱을 둘러보고 설치 파일을 받을 수 있는 웹사이트</span></span>
-  </a></li>${projectTiles}</ul>` : `<ul class="tiles" id="cards">${tiles}${projectTiles}</ul><p id="empty" class="empty" role="status" hidden>찾는 앱이 없어요.</p>`}
+  </a></li>` : tiles}${projectTiles}</ul>
+  <p id="empty" class="empty" role="status" hidden>검색 결과가 없어요.</p>
 </section>`;
   return layout(ctx, {
     title: "개발자 kimkh_0118 — 앱과 웹", description: "kimkh_0118의 앱과 웹 프로젝트, GitHub 링크를 모아 둔 페이지.", path: "/", body,

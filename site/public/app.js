@@ -78,11 +78,58 @@
   }
   // 3) 제품 검색
   var q = document.getElementById("q");
-  if (q) q.addEventListener("input", function () {
-    var t = q.value.trim().toLowerCase(), n = 0;
-    document.querySelectorAll("#cards [data-search]").forEach(function (c) { var hit = !t || c.dataset.search.indexOf(t) >= 0; c.hidden = !hit; if (hit) n++; });
-    document.getElementById("empty").hidden = n > 0;
-  });
+  if (q) {
+    var projects = document.getElementById("projects");
+    var nav = projects.querySelector(".project-nav");
+    var pending;
+    var filterProjects = function () {
+      var query = q.value.trim().toLowerCase(), found = false;
+      projects.querySelectorAll("#cards [data-search]").forEach(function (card) {
+        card.hidden = !card.dataset.search.includes(query);
+        if (!card.hidden) found = true;
+      });
+      document.getElementById("empty").hidden = found;
+    };
+    var changeView = async function (url, push) {
+      if (pending) pending.abort();
+      var request = new AbortController();
+      pending = request;
+      projects.setAttribute("aria-busy", "true");
+      try {
+        var response = await fetch(url, { signal: request.signal });
+        if (!response.ok) throw new Error("Project view unavailable");
+        var page = new DOMParser().parseFromString(await response.text(), "text/html");
+        var nextCards = page.querySelector("#projects #cards");
+        if (!nextCards) throw new Error("Project list missing");
+        if (request.signal.aborted) return;
+        projects.querySelector("#cards").replaceWith(nextCards);
+        var current = new URL(url, location.href).searchParams.get("view") === "web";
+        nav.querySelectorAll("a").forEach(function (link, index) {
+          if (index === Number(current)) link.setAttribute("aria-current", "page");
+          else link.removeAttribute("aria-current");
+        });
+        var add = projects.querySelector(".project-add");
+        if (add) {
+          add.href = "/admin/projects?kind=" + (current ? "web" : "apps");
+          add.textContent = current ? "+ 웹 추가" : "+ 앱 추가";
+        }
+        filterProjects();
+        if (push) history.pushState(null, "", url);
+      } catch (error) {
+        if (!request.signal.aborted) location.assign(url);
+      } finally {
+        if (pending === request) { pending = null; projects.removeAttribute("aria-busy"); }
+      }
+    };
+    q.addEventListener("input", filterProjects);
+    nav.addEventListener("click", function (event) {
+      var link = event.target.closest("a");
+      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (pending || !link.hasAttribute("aria-current")) changeView(link.href, link.href !== location.href);
+    });
+    window.addEventListener("popstate", function () { changeView(location.href, false); });
+  }
   // 4) 오류 문의: 화면을 떠나지 않고 결과 표시
   var f = document.getElementById("inq");
   if (f) {
