@@ -59,6 +59,10 @@
           "text": "새 버전이 있으면 타이머가 실행 중이 아닐 때 화면 아래에 업데이트 버튼이 나타나요."
         }
       ],
+      "preview": {
+        "src": "/static/products/timer/preview.mp4",
+        "poster": "/static/products/timer/preview.jpg"
+      },
       "screenshots": [
         {
           "src": "/static/products/timer/main.png",

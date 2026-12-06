@@ -179,8 +179,15 @@ export function product(ctx, p, counts, rv = { summary: { count: 0, avg: null, d
   </div>
   ${installButtons(p, r)}
 </section>
-${p.screenshots.length ? `<section class="wrap gallery"><h2 id="screenshots">앱 화면</h2>
+${p.preview || p.screenshots.length ? `<section class="wrap gallery"><h2 id="screenshots">앱 화면</h2>
   <div class="shots" tabindex="0" role="group" aria-labelledby="screenshots">
+    ${p.preview ? `<figure class="app-preview">
+      <video controls playsinline preload="none" poster="${esc(p.preview.poster)}" aria-label="${esc(p.name)} 소개 영상" width="1280" height="720">
+        <source src="${esc(p.preview.src)}" type="video/mp4">
+        <a href="${esc(p.preview.src)}">소개 영상 열기</a>
+      </video>
+      <figcaption>앱 미리보기</figcaption>
+    </figure>` : ""}
     ${p.screenshots.map(s => `<figure><img src="${esc(s.src)}" alt="${esc(s.alt)}" width="${s.width}" height="${s.height}" loading="lazy">${s.title ? `<figcaption>${esc(s.title)}</figcaption>` : ""}</figure>`).join("")}
   </div>
 </section>` : ""}

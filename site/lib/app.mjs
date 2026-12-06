@@ -2,7 +2,7 @@
 import * as R from "./render.mjs";
 import { newId, parseCookies, cookie, safeNext, googleAuthUrl, exchangeCode } from "./auth.mjs";
 
-const TYPES = { ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".webp": "image/webp" };
+const TYPES = { ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".mp4": "video/mp4", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".webp": "image/webp" };
 const BOT = /bot|crawl|spider|slurp|facebookexternalhit|preview|embedly|whatsapp|telegram|discord|curl|wget|python-requests|httpclient|headless/i;
 
 // 진짜 사람이 누른 다운로드만 세요(미리 불러오기·로봇 제외). req.headers는 Headers여도, 보통 객체여도 돼요.

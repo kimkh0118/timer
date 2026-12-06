@@ -6,6 +6,12 @@ import { d1Store } from "./lib/db-d1.mjs";
 let app = null, appKey = "";
 export default {
   async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if ((request.method === "GET" || request.method === "HEAD") &&
+        /^\/static\/products\/[a-z0-9-]+\/preview\.mp4$/.test(url.pathname)) {
+      url.pathname = url.pathname.slice("/static".length);
+      return env.ASSETS.fetch(new Request(url, request));
+    }
     const key = [env.BASE_URL, env.GOOGLE_CLIENT_ID, env.ADMIN_EMAILS].join("|");
     if (!app || key !== appKey) {
       appKey = key;

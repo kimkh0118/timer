@@ -109,6 +109,8 @@ section.wrap{margin-bottom:40px}
 .shots{display:flex;gap:18px;overflow-x:auto;padding:6px 0 14px;scroll-snap-type:x mandatory}
 .shots figure{margin:0;flex:0 0 auto;max-width:100%;scroll-snap-align:start}
 .shots img{display:block;height:clamp(125px,28vw,280px);width:auto;max-width:min(100%,680px);object-fit:contain;border-radius:12px;border:1px solid var(--line);background:var(--bg2)}
+.shots .app-preview{width:min(100%,496px)}
+.app-preview video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:12px;background:#edf4f1}
 .shots figcaption{margin-top:8px;color:var(--muted);font-size:14px;font-weight:600}
 .block{border-top:1px solid var(--line);padding-top:6px}
 .block h2{font-size:22px;margin:22px 0 14px}
