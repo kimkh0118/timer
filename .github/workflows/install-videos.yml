@@ -1,0 +1,100 @@
+# 설치 안내 영상: 실제 윈도우·맥 컴퓨터에서 사이트 접속 → 다운로드 → 설치 → 실행을 녹화하고 한국어 자막을 넣어요.
+# Actions 탭에서 수동 실행해요. 결과는 artifacts의 install-video-windows / install-video-mac.
+name: install-videos
+on: workflow_dispatch
+env:
+  SITE: https://timer-apps.kimkh0118.workers.dev
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: 녹화
+        shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress | Out-Null
+          $env:Path += ";C:\ProgramData\chocolatey\bin"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $steps = @()
+          $rec = Start-Process ffmpeg -ArgumentList "-y -f gdigrab -framerate 15 -t 75 -i desktop -pix_fmt yuv420p raw.mp4" -PassThru -WindowStyle Hidden
+          $t0 = Get-Date; function Mark($text) { $script:steps += "{0:N1}|$text" -f ((Get-Date) - $t0).TotalSeconds }
+          Start-Sleep 2
+          Get-Process WindowsTerminal, conhost -ErrorAction SilentlyContinue | ForEach-Object { try { $_.CloseMainWindow() | Out-Null } catch {} }
+          Mark "1. 사이트에서 '윈도우용 다운로드'를 눌러요"
+          Start-Process msedge -ArgumentList "--no-first-run --start-maximized --disable-features=msEdgeSidebarV2 $env:SITE/"
+          Start-Sleep 9
+          Mark "2. 설치 파일이 바로 받아져요"
+          Start-Process msedge -ArgumentList "$env:SITE/download/timer/latest/win-setup"
+          $f = "$env:USERPROFILE\Downloads\Timer-Setup.exe"
+          for ($i = 0; $i -lt 60 -and -not (Test-Path $f); $i++) { Start-Sleep 1 }
+          Start-Sleep 4
+          Mark "3. 다운로드 목록에서 '파일 열기'를 눌러요"
+          Start-Sleep 3
+          Mark "('PC 보호' 창이 뜨면: 추가 정보 → 실행)"
+          Start-Sleep 3
+          Mark "4. 알아서 설치되고 바탕화면에 바로가기가 생겨요"
+          Start-Process $f -Wait
+          Start-Sleep 5
+          Mark "5. 타이머가 바로 켜져요! 끝"
+          $p = Get-Process Timer -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+          Start-Sleep 9
+          Mark "END"
+          $rec.WaitForExit()
+          $steps | Set-Content -Encoding utf8 out\steps.txt
+      - name: 자막
+        shell: pwsh
+        run: |
+          $env:Path += ";C:\ProgramData\chocolatey\bin"
+          $s = Get-Content -Encoding utf8 out\steps.txt
+          $f = @()
+          for ($i = 0; $i -lt $s.Count - 1; $i++) {
+            $a, $t = $s[$i] -split '\|', 2; $b = ($s[$i + 1] -split '\|', 2)[0]
+            $t = $t -replace "'", "’" -replace ":", "\:"
+            $f += "drawtext=fontfile='C\:/Windows/Fonts/malgunbd.ttf':text='$t':fontsize=38:fontcolor=white:box=1:boxcolor=0x000000AA:boxborderw=18:x=(w-tw)/2:y=h-th-60:enable='between(t,$a,$b)'"
+          }
+          $end = ($s[-1] -split '\|', 2)[0]
+          ffmpeg -y -i raw.mp4 -t $end -vf ("scale=1280:-2," + ($f -join ",")) -c:v libx264 -crf 30 -preset slow -an -movflags +faststart out\install-windows.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: install-video-windows, path: out }
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - name: 녹화
+        run: |
+          brew install ffmpeg >/dev/null 2>&1 || true
+          mkdir -p out; : > out/steps.txt
+          T0=$(date +%s.%N 2>/dev/null || python3 -c 'import time;print(time.time())')
+          now() { python3 -c "import time;print(round(time.time()-$T0,1))"; }
+          mark() { echo "$(now)|$1" >> out/steps.txt; }
+          T0=$(python3 -c 'import time;print(time.time())')
+          screencapture -v -V 80 -x raw.mov & REC=$!
+          sleep 2
+          mark "1. 사이트에서 '맥용 다운로드'를 누르면 설치 명령이 복사돼요"
+          open -a Safari "$SITE/"
+          sleep 10
+          mark "2. 터미널을 열고(⌘+Space → 터미널) 붙여넣기(⌘V) → Enter"
+          osascript -e 'tell application "Terminal" to activate' -e 'tell application "Terminal" to do script "curl -fsSL '"$SITE"'/install.sh | bash"'
+          for i in $(seq 1 60); do pgrep -x Timer >/dev/null && break; sleep 1; done
+          sleep 2
+          mark "3. 알아서 응용 프로그램에 설치되고 타이머가 켜져요! 끝"
+          osascript -e 'tell application "System Events" to set frontmost of (first process whose name is "Timer") to true' 2>/dev/null || true
+          sleep 10
+          mark "END"
+          wait $REC || true
+          ls -la raw.mov
+      - name: 자막
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          s=[l.rstrip("\n").split("|",1) for l in open("out/steps.txt",encoding="utf-8") if l.strip()]
+          f=[]
+          for i in range(len(s)-1):
+              a,t=s[i]; b=s[i+1][0]
+              t=t.replace("'","’").replace(":","\\:")
+              f.append(f"drawtext=fontfile=/System/Library/Fonts/AppleSDGothicNeo.ttc:text='{t}':fontsize=40:fontcolor=white:box=1:boxcolor=0x000000AA:boxborderw=18:x=(w-tw)/2:y=h-th-60:enable='between(t,{a},{b})'")
+          subprocess.run(["ffmpeg","-y","-i","raw.mov","-t",s[-1][0],"-vf","scale=1280:-2,fps=15,"+",".join(f),"-c:v","libx264","-crf","30","-preset","slow","-pix_fmt","yuv420p","-an","-movflags","+faststart","out/install-mac.mp4"],check=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: install-video-mac, path: out }
