@@ -234,3 +234,5 @@ pre{white-space:pre-wrap;font:13px var(--mono);color:var(--muted)}
 .qdlg-actions .btn{min-width:96px}
 
 .guide-video { display:block; width:100%; border-radius:12px; margin:6px 0 12px; background:#000; aspect-ratio:16/9; }
+.dl-help .btn,.install:has(.mine) .dl-help .btn{background:transparent;color:var(--accent);border:1.5px solid var(--accent-soft)}
+.dl-help .btn:hover{border-color:var(--accent)}

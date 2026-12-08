@@ -181,3 +181,10 @@
     });
   }
 })();
+
+// '설치 방법' 버튼: 아래 설치 방법을 펼치고 그쪽으로 내려가요.
+document.addEventListener("click", function (e) {
+  var a = e.target.closest && e.target.closest("[data-howto]"); if (!a) return;
+  var d = document.getElementById("howto"); if (!d) return;
+  e.preventDefault(); d.open = true; d.scrollIntoView({ behavior: "smooth", block: "start" });
+});

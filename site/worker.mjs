@@ -23,7 +23,7 @@ export default {
         adminEmails: env.ADMIN_EMAILS,
         staticFile: async rel => {
           const r = await env.ASSETS.fetch(new URL("/" + rel, request.url));
-          return r.ok ? r.body : null;
+          return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
         },
       });
     }

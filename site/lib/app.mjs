@@ -319,7 +319,16 @@ export function createApp(opts) {
         const r = opts.staticFile ? await opts.staticFile(rel) : null;
         if (!r) return send(res, 404, "", "text/plain");
         const ext = rel.slice(rel.lastIndexOf("."));
-        return send(res, 200, r, TYPES[ext] || "application/octet-stream", { "Cache-Control": "public, max-age=3600" });
+        const type = TYPES[ext] || "application/octet-stream", cache = { "Cache-Control": "public, max-age=3600", "Accept-Ranges": "bytes" };
+        // 영상 위치 옮기기(탐색)는 브라우저가 파일 일부만(Range) 달라고 해서 돼요.
+        const m = /^bytes=(\d*)-(\d*)$/.exec(String((typeof req.headers.get === "function" ? req.headers.get("range") : req.headers.range) || ""));
+        if (m && r && typeof r.length === "number" && (m[1] || m[2])) {
+          const n = r.length;
+          let a = m[1] ? +m[1] : Math.max(0, n - +m[2]), b = m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1;
+          if (a >= n || a > b) return send(res, 416, "", "text/plain", { "Content-Range": `bytes */${n}` });
+          return send(res, 206, r.subarray(a, b + 1), type, { ...cache, "Content-Range": `bytes ${a}-${b}/${n}` });
+        }
+        return send(res, 200, r, type, cache);
       }
       return send(res, 404, R.notFound(c));
     } catch (e) {
