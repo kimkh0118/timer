@@ -1,0 +1,44 @@
+# 윈도우 실제 환경 점검: 최신 릴리스 설치 파일을 조용히 설치하고 실행해서 화면을 찍어요.
+# Actions 탭에서 수동 실행(workflow_dispatch)해요. 결과 사진은 artifacts의 win-shots에 있어요.
+name: windows-check
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - name: 설치 · 실행 · 화면 찍기
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force shots | Out-Null
+          Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/latest/download/Timer-Setup.exe" -OutFile setup.exe
+          Start-Process -Wait .\setup.exe -ArgumentList "/S"
+          $exe = "$env:LOCALAPPDATA\Programs\Timer\Timer.exe"
+          "설치됨: $(Test-Path $exe)" | Tee-Object shots\result.txt
+          "바탕화면 바로가기: $((Get-ChildItem "$env:USERPROFILE\Desktop","$env:PUBLIC\Desktop" -Filter *.lnk -ErrorAction SilentlyContinue | Select-Object -Expand Name) -join ', ')" | Tee-Object -Append shots\result.txt
+          & $exe --smoke-test 2>&1 | Out-String | Tee-Object -Append shots\result.txt
+          Start-Process $exe
+          Start-Sleep 8
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System; using System.Runtime.InteropServices;
+          public class W { [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string t);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
+            public struct R { public int L, T, Ri, B; } }
+          "@
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("shots\$name.png"); $g.Dispose(); $bmp.Dispose()
+          }
+          Shot "1-normal"
+          $h = [W]::FindWindow($null, "타이머"); $r = New-Object W+R
+          if ($h -ne [IntPtr]::Zero -and [W]::GetWindowRect($h, [ref]$r)) {
+            "창 위치: $($r.L),$($r.T) ~ $($r.Ri),$($r.B)" | Tee-Object -Append shots\result.txt
+            [W]::SetCursorPos($r.L + 18, $r.T + 16) | Out-Null; Start-Sleep 1; Shot "2-hover-buttons"
+          } else { "창을 못 찾았어요" | Tee-Object -Append shots\result.txt }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: win-shots, path: shots }
