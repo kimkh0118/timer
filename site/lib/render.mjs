@@ -229,7 +229,7 @@ ${r && r.notes.length ? `<section class="wrap block"><h2>새로운 기능 <span 
 <section class="wrap block"><h2>더 알아보기</h2>
   <a class="row-link" href="/products/${p.slug}/guide"><span><strong>사용 설명서${p.slug === "timer" ? " · 단축키" : ""}</strong><small>처음 쓰는 법을 한눈에</small></span><span class="chev">›</span></a>
   <details class="row-link"><summary><span><strong>설치 방법</strong><small>처음 열 때 경고가 뜨면</small></span><span class="chev">›</span></summary>
-    <div class="two">${Object.entries(p.install || {}).map(([os, steps]) => `<div><h3>${OS[os]}</h3><ol>${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>`).join("")}</div></details>
+    <div class="two">${Object.entries(p.install || {}).map(([os, steps]) => `<div><h3>${OS[os]}</h3>${p.installVideo?.[os] ? `<video class="guide-video" src="${esc(p.installVideo[os])}" controls muted playsinline preload="metadata" aria-label="${OS[os]} 설치 영상"></video>` : ""}<ol>${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>`).join("")}</div></details>
   <details class="row-link"><summary><span><strong>이전 버전</strong><small>${p.releases.length}개 버전</small></span><span class="chev">›</span></summary>
     <table class="tbl"><tbody>${p.releases.map(v => `<tr><td>v${esc(v.version)}<br><span class="meta">${esc(v.date)}</span></td><td>${v.files.map(f => `<a href="${dl(p, v, f)}">${OS[f.os]} · ${esc(f.name)}</a> <span class="meta">${fmtSize(f.size)}</span>`).join("<br>")}</td></tr>`).join("")}</tbody></table></details>
   <a class="row-link" href="/support?product=${p.slug}"><span><strong>오류 문의</strong><small>문제가 있으면 알려 주세요</small></span><span class="chev">›</span></a>

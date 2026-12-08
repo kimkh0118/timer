@@ -232,3 +232,5 @@ pre{white-space:pre-wrap;font:13px var(--mono);color:var(--muted)}
 .qdlg-cmd code{flex:1;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto;white-space:nowrap}
 .qdlg-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px}
 .qdlg-actions .btn{min-width:96px}
+
+.guide-video { display:block; width:100%; border-radius:12px; margin:6px 0 12px; background:#000; aspect-ratio:16/9; }
