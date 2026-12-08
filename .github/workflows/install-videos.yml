@@ -24,7 +24,8 @@ jobs:
           Mark "2. 설치 파일이 바로 받아져요"
           Start-Process msedge -ArgumentList "$env:SITE/download/timer/latest/win-setup"
           $f = "$env:USERPROFILE\Downloads\Timer-Setup.exe"
-          for ($i = 0; $i -lt 60 -and -not (Test-Path $f); $i++) { Start-Sleep 1 }
+          for ($i = 0; $i -lt 25; $i++) { $g = Get-ChildItem "$env:USERPROFILE\Downloads" -Filter "Timer-Setup*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1; if ($g) { $f = $g.FullName; break }; Start-Sleep 1 }
+          if (-not (Test-Path $f)) { Invoke-WebRequest "$env:SITE/download/timer/latest/win-setup" -OutFile $f }
           Start-Sleep 4
           Mark "3. 다운로드 목록에서 '파일 열기'를 눌러요"
           Start-Sleep 3
