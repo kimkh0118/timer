@@ -5,7 +5,7 @@ sh = lambda *a: subprocess.run([A, "shell", *a], capture_output=True, text=True)
 def dump():
     sh("uiautomator", "dump", "/sdcard/u.xml")
     return subprocess.run([A, "exec-out", "cat", "/sdcard/u.xml"], capture_output=True, text=True).stdout
-def find(labels, tries=10):
+def find(labels, tries=6):
     for _ in range(tries):
         x = dump()
         for n in re.findall(r"<node [^>]*>", x):
@@ -20,7 +20,14 @@ def tap(labels, tries=10):
     sh("input", "tap", str(p[0]), str(p[1])); return True
 def shot(n): subprocess.run(f"{A} exec-out screencap -p > {OUT}/dbg-{n}.png", shell=True)
 
-# 준비: Chrome 첫 실행 화면은 건너뛰고(약관 화면 없이), 알림 묻는 창·경고 띠는 미리 닫아요.
+# 준비: 한국어로 바꾸고(root 되는 google_apis 이미지), Chrome 첫 실행 화면은 건너뛰어요(약관 화면 없이).
+subprocess.run([A, "root"]); time.sleep(4); subprocess.run([A, "wait-for-device"])
+sh("setprop", "persist.sys.locale", "ko-KR"); sh("stop"); time.sleep(2); sh("start")
+for _ in range(90):
+    time.sleep(2)
+    if sh("getprop", "sys.boot_completed").stdout.strip() == "1" and "com.android.systemui" in sh("dumpsys", "window").stdout: break
+time.sleep(15)
+print("locale", sh("getprop", "persist.sys.locale").stdout.strip(), flush=True)
 sh("sh", "-c", 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line')
 sh("am", "set-debug-app", "--persistent", "com.android.chrome")
 sh("am", "start", "-a", "android.intent.action.VIEW", "-d", "about:blank", "-p", "com.android.chrome"); time.sleep(15)
@@ -38,7 +45,7 @@ mark("1. Chrome으로 mostopionaplus.web.app 을 열어요")
 sh("am", "start", "-a", "android.intent.action.VIEW", "-d", URL, "-p", "com.android.chrome"); time.sleep(9)
 sh("input", "swipe", str(W // 4), str(int(H * .91)), str(W - 20), str(int(H * .91)), "250")
 shot("1-open")
-mark("2. 오른쪽 위 ⋮ 메뉴를 눌러요")
+mark("2. 오른쪽 위 점 세 개 메뉴를 눌러요")
 time.sleep(2); tap(["옵션 더보기", "More options", "Chrome 업데이트 가능, 옵션 더보기*", "옵션*"]) or sh("input", "tap", str(W - 65), "136"); time.sleep(2.5)
 shot("2-menu")
 mark("3. '홈 화면에 추가'를 눌러요")

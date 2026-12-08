@@ -21,11 +21,11 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: playstore
+          target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -change-locale ko-KR
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: mkdir -p out && python3 .github/scripts/moa-android.py out
       - name: 자막
         run: python3 .github/scripts/moa-caption.py raw.mp4 out/steps.txt out/install-android.mp4 /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc 1
