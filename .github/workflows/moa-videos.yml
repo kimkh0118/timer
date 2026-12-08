@@ -1,0 +1,182 @@
+# MOA 설치 안내 영상: 실제 맥·아이폰(시뮬레이터) 화면을 녹화하고 한국어 자막을 넣어요.
+# Actions 탭에서 수동 실행해요. 결과는 artifacts의 moa-video-mac / moa-video-ios.
+name: moa-videos
+on: workflow_dispatch
+env:
+  SITE: https://timer-apps.kimkh0118.workers.dev
+  WEBAPP: https://mostopionaplus.web.app
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - name: 녹화
+        run: |
+          brew install ffmpeg >/dev/null 2>&1 || true
+          mkdir -p out fr; : > out/steps.txt
+          npm i -s --prefix "$RUNNER_TEMP/pp" puppeteer-core@23 >/dev/null 2>&1
+          now() { python3 -c "import time;print(round(time.time()-$T0,3))"; }
+          mark() { echo "$(now)|$1" >> out/steps.txt; }
+          CH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          "$CH" --remote-debugging-port=9222 --user-data-dir="$RUNNER_TEMP/ch" --no-first-run --no-default-browser-check --start-maximized --lang=ko "$SITE/products/moa" >/dev/null 2>&1 &
+          sleep 18; osascript -e 'tell application "Google Chrome" to activate' || true; sleep 2
+          cat > "$RUNNER_TEMP/pp/click.mjs" <<'JS'
+          import puppeteer from 'puppeteer-core';
+          const b = await puppeteer.connect({ browserURL: 'http://127.0.0.1:9222', defaultViewport: null });
+          const p = (await b.pages()).find(x => x.url().includes('/products/moa'));
+          const a = await p.$('a[data-quick]'); await a.hover(); await new Promise(r => setTimeout(r, 900)); await a.click();
+          await b.disconnect();
+          JS
+          T0=$(python3 -c 'import time;print(time.time())')
+          ( n=0; while [ ! -f stop ]; do screencapture -x -t jpg "fr/$(printf %05d $n).jpg" && echo "$(now)" >> fr/t.txt; n=$((n+1)); sleep 0.25; done ) & REC=$!
+          sleep 2
+          mark "1. 스토어 MOA 페이지에서 'macOS용 다운로드'를 눌러요"
+          sleep 3
+          node "$RUNNER_TEMP/pp/click.mjs" || true
+          sleep 1
+          mark "2. 설치 명령이 복사돼요 (보안 승인 창 없이 설치돼요)"
+          sleep 6
+          mark "3. 터미널을 열고(⌘ Space → 터미널) 붙여 넣기(⌘V) → Enter"
+          printf '#!/bin/bash\nclear\necho "$ curl -fsSL %s/install-moa.sh | bash"\ncurl -fsSL %s/install-moa.sh | bash\nsleep 300\n' "$SITE" "$SITE" > "$HOME/설치.command"; chmod +x "$HOME/설치.command"
+          open -a Terminal "$HOME/설치.command"
+          for i in $(seq 1 120); do pgrep -x Moa >/dev/null && break; sleep 1; done
+          mark "4. 알아서 받고 설치하고 MOA가 켜져요 — 끝!"
+          sleep 2; osascript -e 'tell application id "local.moa.studyplanner" to activate' || true
+          sleep 16
+          mark "5. 다음부터는 켤 때마다 새 버전으로 자동 업데이트돼요"
+          sleep 6
+          mark "END"
+          touch stop; wait $REC || true
+          python3 - <<'PY'
+          import os
+          t=[float(x) for x in open("fr/t.txt")]; fs=sorted(f for f in os.listdir("fr") if f.endswith(".jpg"))[:len(t)]
+          with open("list.txt","w") as o:
+              for i,f in enumerate(fs):
+                  d=(t[i+1]-t[i]) if i+1<len(t) else 0.5
+                  o.write(f"file 'fr/{f}'\nduration {d:.3f}\n")
+              o.write(f"file 'fr/{fs[-1]}'\n")
+          PY
+          ffmpeg -y -loglevel error -f concat -safe 0 -i list.txt -vf "fps=15,scale=1920:-2" -pix_fmt yuv420p raw.mov
+      - name: 자막
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          import subprocess
+          from PIL import Image, ImageDraw, ImageFont
+          s=[l.rstrip("\n").split("|",1) for l in open("out/steps.txt",encoding="utf-8") if l.strip()]
+          font=ImageFont.truetype("/System/Library/Fonts/AppleSDGothicNeo.ttc",40,index=6)
+          args=["ffmpeg","-y","-i","raw.mov"]; chain="[0:v]scale=1280:-2,fps=15[v0]"; last="v0"
+          for i in range(len(s)-1):
+              a,t=s[i]; b=s[i+1][0]
+              d=ImageDraw.Draw(Image.new("RGBA",(10,10))); w=int(d.textlength(t,font=font))
+              img=Image.new("RGBA",(w+48,72),(0,0,0,170)); ImageDraw.Draw(img).text((24,10),t,font=font,fill="white")
+              img.save(f"cap{i}.png"); args+=["-i",f"cap{i}.png"]
+              chain+=f";[{last}][{i+1}:v]overlay=(W-w)/2:H-h-50:enable='between(t,{a},{b})'[v{i+1}]"; last=f"v{i+1}"
+          args+=["-filter_complex",chain,"-map",f"[{last}]","-t",s[-1][0],"-c:v","libx264","-crf","28","-preset","slow","-pix_fmt","yuv420p","-an","-movflags","+faststart","out/install-mac.mp4"]
+          subprocess.run(args,check=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: moa-video-mac, path: out }
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: 아이폰 시뮬레이터 준비 (한국어)
+        run: |
+          brew install ffmpeg >/dev/null 2>&1 || true
+          brew tap facebook/fb >/dev/null && brew install idb-companion >/dev/null 2>&1
+          python3 -m pip install --quiet --break-system-packages fb-idb pillow || python3 -m pip install --quiet fb-idb pillow
+          RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable']];print(r[-1]['identifier'])")
+          DT=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys;d=[x['identifier'] for x in json.load(sys.stdin)['devicetypes'] if 'iPhone-16' in x['identifier'] and 'Pro' not in x['identifier'] and 'Plus' not in x['identifier'] and 'e' not in x['identifier'].split('iPhone-16')[1]];print(d[0] if d else 'com.apple.CoreSimulator.SimDeviceType.iPhone-15')")
+          echo "runtime $RT / device $DT"
+          U=$(xcrun simctl create "MOA폰" "$DT" "$RT"); echo "U=$U" >> $GITHUB_ENV
+          xcrun simctl boot $U; xcrun simctl bootstatus $U -b
+          xcrun simctl spawn $U defaults write "Apple Global Domain" AppleLanguages -array ko-KR
+          xcrun simctl spawn $U defaults write "Apple Global Domain" AppleLocale -string ko_KR
+          xcrun simctl shutdown $U; xcrun simctl boot $U; xcrun simctl bootstatus $U -b
+          xcrun simctl status_bar $U override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          idb_companion --udid $U >/dev/null 2>&1 & sleep 5; idb connect $U || true
+          sleep 20
+      - name: 녹화
+        run: |
+          mkdir -p out dbg; : > out/steps.txt
+          T0=$(python3 -c 'import time;print(time.time())')
+          xcrun simctl io $U recordVideo --codec h264 --force raw.mov & REC=$!
+          sleep 3
+          cat > ui.py <<'PY'
+          import json, subprocess, sys, time, os
+          U=os.environ["U"]; T0=float(sys.argv[1]); step=[0]
+          def mark(t): open("out/steps.txt","a",encoding="utf-8").write(f"{round(time.time()-T0,3)}|{t}\n")
+          def els():
+              o=subprocess.run(["idb","ui","describe-all","--udid",U,"--json"],capture_output=True,text=True).stdout
+              try: e=json.loads(o)
+              except Exception: e=[json.loads(l) for l in o.splitlines() if l.strip().startswith("{")]
+              step[0]+=1; open(f"dbg/{step[0]:02d}.json","w").write(json.dumps(e,ensure_ascii=False,indent=1)); return e
+          def find(labels, tries=12):
+              for _ in range(tries):
+                  for e in els():
+                      lab=(e.get("AXLabel") or "")+"|"+(e.get("title") or "")+"|"+(e.get("AXUniqueId") or "")
+                      if any(l==(e.get("AXLabel") or "") or l==(e.get("AXUniqueId") or "") for l in labels):
+                          f=e["frame"]; return f["x"]+f["width"]/2, f["y"]+f["height"]/2
+                  time.sleep(1)
+              return None
+          def tap(labels, swipe=False):
+              p=find(labels)
+              if not p and swipe:
+                  for _ in range(4):
+                      subprocess.run(["idb","ui","swipe","--udid",U,"200","700","200","300","--duration","0.4"]); time.sleep(1.2)
+                      p=find(labels,2)
+                      if p: break
+              if not p: print("못 찾음", labels); return False
+              subprocess.run(["idb","ui","tap","--udid",U,str(p[0]),str(p[1])]); return True
+          mark("1. 아이폰 Safari로 mostopionaplus.web.app 을 열어요")
+          subprocess.run(["xcrun","simctl","openurl",U,os.environ["WEBAPP"]]); time.sleep(10)
+          mark("2. 아래쪽 공유 버튼을 눌러요")
+          time.sleep(2)
+          if not tap(["공유","Share","ShareButton"]):
+              tap(["더 보기","More","페이지 메뉴","Page Menu"]); time.sleep(1.5); tap(["공유","Share"])
+          time.sleep(3)
+          mark("3. '홈 화면에 추가'를 눌러요")
+          time.sleep(1.5)
+          tap(["홈 화면에 추가","Add to Home Screen"], swipe=True); time.sleep(3)
+          mark("4. 오른쪽 위 '추가'를 누르면 끝! (설치·권한 허용 없어요)")
+          time.sleep(2)
+          tap(["추가","Add"]); time.sleep(4)
+          mark("5. 홈 화면의 MOA 아이콘을 누르면 앱처럼 열려요")
+          time.sleep(3)
+          tap(["MOA"]); time.sleep(10)
+          mark("END")
+          PY
+          python3 ui.py $T0 || true
+          kill -INT $REC; sleep 3
+          xcrun simctl io $U screenshot dbg/last.png || true
+      - name: 자막
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          from PIL import Image, ImageDraw, ImageFont
+          s=[l.rstrip("\n").split("|",1) for l in open("out/steps.txt",encoding="utf-8") if l.strip()]
+          font=ImageFont.truetype("/System/Library/Fonts/AppleSDGothicNeo.ttc",30,index=6)
+          W=560
+          args=["ffmpeg","-y","-i","raw.mov"]; chain=f"[0:v]scale={W}:-2,fps=24,pad={W}:ih+0[v0]"; last="v0"
+          for i in range(len(s)-1):
+              a,t=s[i]; b=s[i+1][0]
+              d=ImageDraw.Draw(Image.new("RGBA",(10,10)))
+              words=t.split(" "); lines=[""]
+              for wd in words:
+                  c=(lines[-1]+" "+wd).strip()
+                  if d.textlength(c,font=font)>W-70 and lines[-1]: lines.append(wd)
+                  else: lines[-1]=c
+              w=int(max(d.textlength(l,font=font) for l in lines)); h=44*len(lines)+18
+              img=Image.new("RGBA",(w+40,h),(0,0,0,180)); dr=ImageDraw.Draw(img)
+              for k,l in enumerate(lines): dr.text((20,9+44*k),l,font=font,fill="white")
+              img.save(f"cap{i}.png"); args+=["-i",f"cap{i}.png"]
+              chain+=f";[{last}][{i+1}:v]overlay=(W-w)/2:H-h-120:enable='between(t,{a},{b})'[v{i+1}]"; last=f"v{i+1}"
+          args+=["-filter_complex",chain,"-map",f"[{last}]","-t",s[-1][0],"-c:v","libx264","-crf","28","-preset","slow","-pix_fmt","yuv420p","-an","-movflags","+faststart","out/install-iphone.mp4"]
+          subprocess.run(args,check=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: moa-video-ios, path: "out\ndbg" }
