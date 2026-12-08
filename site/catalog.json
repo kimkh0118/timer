@@ -129,6 +129,53 @@
       },
       "releases": [
         {
+          "version": "2.0.6",
+          "date": "2026-12-08",
+          "notes": [
+            "처음 열 때 창을 조금 크게(480×352)",
+            "파일로 받아 처음 열 때 뜨는 보안 창 안내를 최신 macOS에 맞게 고쳤어요: 완료 → 시스템 설정 › 개인정보 보호 및 보안 › '그래도 열기' (사이트의 다운로드 버튼 설치 명령을 쓰면 이 창이 안 떠요)"
+          ],
+          "url": "https://github.com/kimkh0118/timer/releases/tag/v2.0.6",
+          "files": [
+            {
+              "id": "win-setup",
+              "os": "windows",
+              "name": "Timer-Setup.exe",
+              "kind": "설치 프로그램(EXE)",
+              "primary": true,
+              "size": 74595353,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.6/Timer-Setup.exe"
+            },
+            {
+              "id": "win-zip",
+              "os": "windows",
+              "name": "Timer-Windows-x64.zip",
+              "kind": "설치 없이 쓰는 ZIP (x64)",
+              "primary": false,
+              "size": 101368525,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.6/Timer-Windows-x64.zip"
+            },
+            {
+              "id": "mac-dmg",
+              "os": "macos",
+              "name": "Timer.dmg",
+              "kind": "디스크 이미지(DMG)",
+              "primary": false,
+              "size": 649728,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.6/Timer.dmg"
+            },
+            {
+              "id": "mac-zip",
+              "os": "macos",
+              "name": "Timer.zip",
+              "kind": "자동 설치 앱(ZIP)",
+              "primary": true,
+              "size": 551633,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.6/Timer.zip"
+            }
+          ]
+        },
+        {
           "version": "2.0.5",
           "date": "2026-12-08",
           "notes": [
@@ -313,57 +360,6 @@
               "primary": true,
               "size": 544011,
               "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.2/Timer.zip"
-            }
-          ]
-        },
-        {
-          "version": "2.0.1",
-          "date": "2026-12-04",
-          "notes": [
-            "최대 시간을 99:59:59까지 늘렸어요 (전에는 16:39:59에서 멈췄어요)",
-            "색 고르기: 투명도 띠 방향을 숫자와 맞추고, 손잡이가 판 밖으로 나가지 않게",
-            "흰색·기본(유리)에서 색상 띠를 움직이면 바로 색이 나와요",
-            "'내 색에 추가했어요' 같은 확인 문구를 없앴어요",
-            "색 지우기 ×는 편집 중 마우스를 올릴 때만 떠요",
-            "엔딩 크레딧 버튼이 작은 이스터 에그 알로 바뀌었어요"
-          ],
-          "url": "https://github.com/kimkh0118/timer/releases/tag/v2.0.1",
-          "files": [
-            {
-              "id": "win-setup",
-              "os": "windows",
-              "name": "Timer-Setup.exe",
-              "kind": "설치 프로그램(EXE)",
-              "primary": true,
-              "size": 74595147,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.1/Timer-Setup.exe"
-            },
-            {
-              "id": "win-zip",
-              "os": "windows",
-              "name": "Timer-Windows-x64.zip",
-              "kind": "설치 없이 쓰는 ZIP (x64)",
-              "primary": false,
-              "size": 101368206,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.1/Timer-Windows-x64.zip"
-            },
-            {
-              "id": "mac-dmg",
-              "os": "macos",
-              "name": "Timer.dmg",
-              "kind": "디스크 이미지(DMG)",
-              "primary": false,
-              "size": 832108,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.1/Timer.dmg"
-            },
-            {
-              "id": "mac-zip",
-              "os": "macos",
-              "name": "Timer.zip",
-              "kind": "자동 설치 앱(ZIP)",
-              "primary": true,
-              "size": 543934,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.1/Timer.zip"
             }
           ]
         }
