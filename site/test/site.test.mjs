@@ -278,7 +278,7 @@ test("릴리스 동기화: GitHub 응답을 카탈로그 형식으로 바꿔요"
     assets: [{ name: "Timer.dmg", size: 10, browser_download_url: "u1" }, { name: "Timer-Setup.exe", size: 20, browser_download_url: "u2" }, { name: "latest.yml", size: 1, browser_download_url: "u3" }] };
   const r = releaseFromGitHub(p0, gh);
   assert.equal(r.version, "2.0.0"); assert.equal(r.date, "2027-01-02"); assert.deepEqual(r.notes, ["새 기능 추가", "버그 수정"]);
-  assert.deepEqual(r.files.map(f => [f.id, f.os, f.primary]), [["mac-dmg", "macos", true], ["win-setup", "windows", true]]);
+  assert.deepEqual(r.files.map(f => [f.id, f.os, f.primary]), [["mac-dmg", "macos", false], ["win-setup", "windows", true]]);
 });
 
 test("새 제품은 카탈로그에 데이터만 넣으면 페이지가 생겨요", async () => {

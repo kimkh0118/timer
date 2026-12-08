@@ -179,7 +179,15 @@ enum Mover {
         let dest = dir + "/" + (src as NSString).lastPathComponent
         let parts = src.split(separator: "/")
         let volume = fromDmg && parts.count >= 2 ? "/Volumes/" + parts[1] : ""
-        let removeSource = loose && !translocated ? "1" : "0"             // 다운로드 폴더 것은 옮기기(사본을 남기지 않게)
+        // 다운로드·바탕화면에 남은 받은 사본은 지워요(옮기기처럼). 격리 실행이면 원래 자리를 이름으로 찾아요.
+        let name = (src as NSString).lastPathComponent
+        var leftovers: [String] = []
+        if loose && !translocated { leftovers.append(src) }
+        if translocated {
+            for d in [home + "/Downloads/", home + "/Desktop/"] where fm.fileExists(atPath: d + name) {
+                if Bundle(path: d + name)?.bundleIdentifier == Bundle.main.bundleIdentifier { leftovers.append(d + name) }
+            }
+        }
         // 예전 버전이 켜져 있으면 끄고 새것으로 바꿔요.
         var pids = [String(ProcessInfo.processInfo.processIdentifier)]
         if let id = Bundle.main.bundleIdentifier {
@@ -193,14 +201,15 @@ enum Mover {
         ditto "$0" "$1.moving" || { open "$0"; exit 1; }
         rm -rf "$1" && mv "$1.moving" "$1"
         xattr -dr com.apple.quarantine "$1" 2>/dev/null || true
-        [ "$4" = 1 ] && rm -rf "$0"
-        open "$1"
-        [ -n "$3" ] && hdiutil detach "$3" -quiet
+        DEST="$1"; VOL="$3"
+        shift 3; for f in "$@"; do [ -n "$f" ] && [ "$f" != "$DEST" ] && rm -rf "$f"; done
+        open "$DEST"
+        [ -n "$VOL" ] && hdiutil detach "$VOL" -quiet
         exit 0
         """
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
-        p.arguments = ["-c", script, src, dest, pids.joined(separator: " "), volume, removeSource]
+        p.arguments = ["-c", script, src, dest, pids.joined(separator: " "), volume] + leftovers
         do { try p.run() } catch { return false }
         NSApp.terminate(nil)
         return true
