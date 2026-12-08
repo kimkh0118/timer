@@ -55,6 +55,8 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
 const latest = p => p.releases[0];
 const primary = (r, os) => r && (r.files.find(f => f.os === os && f.primary) || r.files.find(f => f.os === os));
 const dl = (p, r, f) => `/download/${p.slug}/${r.version}/${f.id}`;
+// 큰 다운로드 버튼은 늘 최신 버전으로(예전 페이지를 열어 둔 채 눌러도 새 파일을 받게)
+const dlLatest = (p, f) => `/download/${p.slug}/latest/${f.id}`;
 
 const n = x => (x || 0).toLocaleString("ko-KR");
 const short = c => c >= 10000 ? (c / 10000).toFixed(c >= 100000 ? 0 : 1).replace(/\.0$/, "") + "만" : n(c);
@@ -152,9 +154,9 @@ function installButtons(ctx, p, r) {
     const f = primary(r, os); if (!f) return "";
     const others = r.files.filter(x => x.os === os && x !== f);
     return `<div class="dl-os" data-os="${os}">
-  <a class="btn" href="${dl(p, r, f)}"${q[os] ? ` data-quick="${esc(q[os][0])}" data-quick-app="${q[os][1]}"` : ""}>${OS[os]}용 다운로드</a>
+  <a class="btn" href="${dlLatest(p, f)}"${q[os] ? ` data-quick="${esc(q[os][0])}" data-quick-app="${q[os][1]}"` : ""}>${OS[os]}용 다운로드</a>
   <span class="meta">${fmtSize(f.size)} · ${esc(info.minOs)}</span>
-  ${others.map(o => `<a class="alt" href="${dl(p, r, o)}">${esc(o.kind)}</a>`).join("")}
+  ${others.map(o => `<a class="alt" href="${dlLatest(p, o)}">${esc(o.kind)}</a>`).join("")}
 </div>`;
   }).join("")}</div>`;
 }
