@@ -87,7 +87,7 @@ jobs:
 
   ios:
     if: inputs.only == '' || inputs.only == 'ios'
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - name: 아이폰 시뮬레이터 준비 (한국어)
