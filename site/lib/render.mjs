@@ -144,21 +144,7 @@ export function projectForm(ctx, fields = {}, error = "") {
 const quickCmds = ctx => ({ macos: [`curl -fsSL ${ctx.base}/install.sh | bash`, "터미널", "Spotlight(⌘ Space)에서 ‘터미널’을 열고"],
                            windows: [`irm ${ctx.base}/install.ps1 | iex`, "PowerShell", "시작 메뉴에서 ‘PowerShell’을 열고"] });
 
-// 한 줄 설치: 터미널(맥)·PowerShell(윈도우)에 붙여 넣으면 받기 → 설치 → 실행까지 자동으로 해요.
-function quickInstall(ctx, p, r) {
-  if (!r || !p.quickInstall) return "";
-  const cmds = quickCmds(ctx);
-  const rows = Object.keys(p.platforms).filter(os => cmds[os]).map(os => {
-    const [cmd, app, how] = cmds[os];
-    return `<div class="qi-os" data-os="${os}">
-    <p class="qi-title">${OS[os]} · ${app}</p>
-    <div class="qi-cmd"><code>${esc(cmd)}</code><button type="button" class="qi-copy" data-copy="${esc(cmd)}">복사</button></div>
-    <p class="meta">${how} 붙여 넣은 다음 Enter. 받기·설치·실행을 알아서 해요. 이미 있으면 최신 버전으로 바꿔요.</p>
-  </div>`;
-  }).join("");
-  return `<div class="quick"><p class="qi-head"><strong>가장 쉬운 설치</strong> <span class="meta">한 줄만 붙여 넣으면 끝 · 보안 경고 창 없이</span></p><div class="qi-list" data-dl>${rows}</div></div>`;
-}
-
+// 다운로드 버튼은 이 한 줄 설치 명령을 복사하고 붙여 넣는 법을 보여 줘요(app.js). 파일로 받기도 고를 수 있어요.
 function installButtons(ctx, p, r) {
   const q = p.quickInstall ? quickCmds(ctx) : {};
   if (!r) return `<p class="meta">아직 배포된 버전이 없어요.</p>`;
@@ -202,7 +188,6 @@ export function product(ctx, p, counts, rv = { summary: { count: 0, avg: null, d
     ${stat(sizes.map(f => fmtSize(f.size)).join(" / ") || "—", `크기 · ${platformNames}`)}
     ${stat(rv.summary.count ? `${rv.summary.avg}★` : "—", `<a href="#reviews">리뷰 ${n(rv.summary.count)}개</a>`)}
   </div>
-  ${quickInstall(ctx, p, r)}
   ${installButtons(ctx, p, r)}
   ${p.quickInstall ? `<dialog class="qdlg" id="quickDlg" aria-labelledby="qdlg-title">
     <h2 id="qdlg-title">설치 명령을 복사했어요 ✓</h2>

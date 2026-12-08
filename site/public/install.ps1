@@ -5,14 +5,16 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # 진행 막대를 끄면 다운로드가 훨씬 빨라요
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$url = 'https://github.com/kimkh0118/timer/releases/latest/download/Timer-Setup.exe'
+# 사이트를 거쳐 받아요(실제 설치 수를 세요). 사이트가 안 되면 GitHub에서 바로 받아요.
+$url = 'https://timer-apps.kimkh0118.workers.dev/download/timer/latest/win-setup?src=install'
+$fallback = 'https://github.com/kimkh0118/timer/releases/latest/download/Timer-Setup.exe'
 $tmp = Join-Path $env:TEMP ("timer-setup-" + [guid]::NewGuid().ToString('N') + '.exe')
 
 function Say($t) { Write-Host $t -ForegroundColor Cyan }
 
 try {
   Say '⬇  타이머 최신 버전을 받는 중…'
-  Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing
+  try { Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing } catch { Invoke-WebRequest -Uri $fallback -OutFile $tmp -UseBasicParsing }
 
   $running = Get-Process -Name 'Timer' -ErrorAction SilentlyContinue
   if ($running) {

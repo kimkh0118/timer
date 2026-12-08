@@ -11,6 +11,8 @@ export function isCountable(req) {
   const get = k => (typeof req.headers.get === "function" ? req.headers.get(k) : req.headers[k]) || "";
   const purpose = String(get("purpose") || get("sec-purpose") || get("x-purpose") || get("x-moz")).toLowerCase();
   if (purpose.includes("prefetch") || purpose.includes("prerender") || purpose.includes("preview")) return false;
+  // 한 줄 설치 스크립트(curl·PowerShell)가 받는 건 실제 설치라서 세요(…?src=install).
+  if (/[?&]src=install(&|$)/.test(String(req.url || ""))) return true;
   const ua = get("user-agent");
   if (!ua || BOT.test(ua)) return false;
   return true;
@@ -237,7 +239,7 @@ export function createApp(opts) {
 
       if ((m = /^\/download\/([a-z0-9-]+)\/([0-9A-Za-z.\-]+)\/([a-z0-9-]+)$/.exec(p))) {
         const prod = bySlug.get(m[1]);
-        const rel = prod?.releases.find(r => r.version === m[2]);
+        const rel = m[2] === "latest" ? prod?.releases[0] : prod?.releases.find(r => r.version === m[2]);   // latest = 최신 버전
         const file = rel?.files.find(f => f.id === m[3]);
         if (!file) return send(res, 404, R.notFound(c));
         if (isCountable(req)) await store.countDownload(prod.slug, rel.version, file.os, file.id);

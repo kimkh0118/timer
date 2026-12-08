@@ -4,7 +4,9 @@
 # 이미 설치돼 있으면 최신 버전으로 바꿔요(설정은 그대로 남아요).
 set -euo pipefail
 
-URL="https://github.com/kimkh0118/timer/releases/latest/download/Timer.zip"
+# 사이트를 거쳐 받아요(실제 설치 수를 세요). 사이트가 안 되면 GitHub에서 바로 받아요.
+URL="https://timer-apps.kimkh0118.workers.dev/download/timer/latest/mac-zip?src=install"
+FALLBACK="https://github.com/kimkh0118/timer/releases/latest/download/Timer.zip"
 NAME="타이머.app"
 
 say() { printf '\033[1m%s\033[0m\n' "$1"; }
@@ -20,7 +22,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 say "⬇  타이머 최신 버전을 받는 중…"
-curl -fL --progress-bar -o "$TMP/Timer.zip" "$URL" || fail "받지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요."
+curl -fL --progress-bar -o "$TMP/Timer.zip" "$URL" || curl -fL --progress-bar -o "$TMP/Timer.zip" "$FALLBACK" || fail "받지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요."
 
 say "📦 압축 푸는 중…"
 ditto -x -k "$TMP/Timer.zip" "$TMP/out" || fail "압축을 풀지 못했어요."
