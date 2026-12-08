@@ -1,12 +1,18 @@
 # MOA 설치 안내 영상: 실제 맥·아이폰(시뮬레이터) 화면을 녹화하고 한국어 자막을 넣어요.
 # Actions 탭에서 수동 실행해요. 결과는 artifacts의 moa-video-mac / moa-video-ios.
 name: moa-videos
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: mac, ios, 또는 비워 두면 둘 다
+        default: ''
 env:
   SITE: https://timer-apps.kimkh0118.workers.dev
   WEBAPP: https://mostopionaplus.web.app
 jobs:
   mac:
+    if: inputs.only == '' || inputs.only == 'mac'
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
@@ -18,7 +24,7 @@ jobs:
           now() { python3 -c "import time;print(round(time.time()-$T0,3))"; }
           mark() { echo "$(now)|$1" >> out/steps.txt; }
           CH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-          "$CH" --remote-debugging-port=9222 --user-data-dir="$RUNNER_TEMP/ch" --no-first-run --no-default-browser-check --start-maximized --lang=ko "$SITE/products/moa" >/dev/null 2>&1 &
+          "$CH" --remote-debugging-port=9222 --user-data-dir="$RUNNER_TEMP/ch" --no-first-run --no-default-browser-check --start-maximized --lang=ko --accept-lang=ko-KR,ko --disable-features=Translate,TranslateUI,SigninInterceptBubble --disable-sync "$SITE/products/moa" >/dev/null 2>&1 &
           sleep 18; osascript -e 'tell application "Google Chrome" to activate' || true; sleep 2
           cat > "$RUNNER_TEMP/pp/click.mjs" <<'JS'
           import puppeteer from 'puppeteer-core';
@@ -80,7 +86,8 @@ jobs:
         with: { name: moa-video-mac, path: out }
 
   ios:
-    runs-on: macos-latest
+    if: inputs.only == '' || inputs.only == 'ios'
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - name: 아이폰 시뮬레이터 준비 (한국어)
