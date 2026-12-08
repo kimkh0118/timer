@@ -1,10 +1,10 @@
 // 타이머 — 윈도우판
 // 화면은 맥판과 같은 index.html을 쓰고, 맥에서 Swift가 하던 일(창 고정·작게 보기·알람·포커스)을 여기서 해요.
-const { app, shell, BrowserWindow, ipcMain, screen, powerSaveBlocker, Tray, Menu, nativeImage, globalShortcut } = require("electron");
+const { app, net, shell, BrowserWindow, ipcMain, screen, powerSaveBlocker, Tray, Menu, nativeImage, globalShortcut } = require("electron");
 const path = require("path"), fs = require("fs");
 
 const WEB = path.join(__dirname, "web");
-const NORMAL = { width: 400, height: 320, minWidth: 360, minHeight: 300 };
+const NORMAL = { width: 480, height: 352, minWidth: 360, minHeight: 300 };
 const MINI = { width: 280, height: 120 };
 
 // 자동 점검 모드: Timer.exe --smoke-test[=write|read] [--smoke-dir=폴더]
@@ -187,10 +187,7 @@ ipcMain.on("tm", (_e, b) => {
       if (!win.isVisible()) win.showInactive();
       win.flashFrame(true);
       break;
-    case "update":   // 새 설치 파일을 내려받게 해요(실행하면 덮어써서 업데이트돼요)
-      shell.openExternal(`https://github.com/kimkh0118/timer/releases/latest/download/${process.arch === "arm64" ? "Timer-Setup-arm64.exe" : "Timer-Setup.exe"}`);
-      js("window.__updateState && window.__updateState('받은 Timer-Setup.exe를 실행하세요')");
-      break;
+    case "update": autoUpdate(); break;
     case "credits": showCredits(b.vol ?? 0.6); break;
     // play / volume / stopSound: 맥 기본 소리 전용이라 윈도우에서는 쓰지 않아요 (목록에서도 숨겨요)
   }
@@ -238,3 +235,24 @@ app.on("before-quit", () => {
   else if (win && sheetBounds) saveState({ bounds: sheetBounds });
 });
 app.on("window-all-closed", () => app.quit());
+
+// 업데이트: 새 설치 파일을 몰래 받아 조용히(/S) 설치하고 새 버전으로 다시 켜요. 사용자는 버튼만 누르면 돼요.
+async function autoUpdate() {
+  const name = process.arch === "arm64" ? "Timer-Setup-arm64.exe" : "Timer-Setup.exe";
+  const say = t => js(`window.__updateState && window.__updateState(${JSON.stringify(t)})`);
+  try {
+    say("새 버전을 받는 중…");
+    const res = await net.fetch(`https://github.com/kimkh0118/timer/releases/latest/download/${name}`);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const file = path.join(app.getPath("temp"), `Timer-Update-${Date.now()}.exe`);
+    fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+    say("설치하고 다시 켜는 중…");
+    const exe = path.join(process.env.LOCALAPPDATA || "", "Programs", "Timer", "Timer.exe");
+    const q = s => s.replace(/'/g, "''"); const ps = `Start-Sleep -Milliseconds 800; Start-Process -Wait -FilePath '${q(file)}' -ArgumentList '/S'; Remove-Item -Force '${q(file)}' -ErrorAction SilentlyContinue; Start-Process -FilePath '${q(exe)}'`;
+    require("child_process").spawn("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", ps], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+    setTimeout(() => app.exit(0), 300);
+  } catch (e) {
+    say("자동 업데이트에 실패해서 설치 파일을 열어요");
+    shell.openExternal(`https://github.com/kimkh0118/timer/releases/latest/download/${name}`);
+  }
+}
