@@ -143,12 +143,16 @@ export function projectForm(ctx, fields = {}, error = "") {
   return layout(ctx, { title, description: title, path: "/admin/projects", body, noindex: true });
 }
 
-const quickCmds = ctx => ({ macos: [`curl -fsSL ${ctx.base}/install.sh | bash`, "터미널", "Spotlight(⌘ Space)에서 ‘터미널’을 열고"],
-                           windows: [`irm ${ctx.base}/install.ps1 | iex`, "PowerShell", "시작 메뉴에서 ‘PowerShell’을 열고"] });
+// quickInstall: true면 /install.sh·/install.ps1, { macos: "/install-xxx.sh" }처럼 적으면 제품마다 다른 설치 명령을 써요.
+const quickCmds = (ctx, p) => {
+  const q = typeof p.quickInstall === "object" ? p.quickInstall : { macos: "/install.sh", windows: "/install.ps1" };
+  return { ...(q.macos ? { macos: [`curl -fsSL ${ctx.base}${q.macos} | bash`, "터미널", "Spotlight(⌘ Space)에서 ‘터미널’을 열고"] } : {}),
+           ...(q.windows ? { windows: [`irm ${ctx.base}${q.windows} | iex`, "PowerShell", "시작 메뉴에서 ‘PowerShell’을 열고"] } : {}) };
+};
 
 // 다운로드 버튼은 이 한 줄 설치 명령을 복사하고 붙여 넣는 법을 보여 줘요(app.js). 파일로 받기도 고를 수 있어요.
 function installButtons(ctx, p, r) {
-  const q = p.quickInstall ? quickCmds(ctx) : {};
+  const q = p.quickInstall ? quickCmds(ctx, p) : {};
   if (!r) return `<p class="meta">아직 배포된 버전이 없어요.</p>`;
   return `<div class="install" data-dl>${Object.entries(p.platforms).map(([os, info]) => {
     const f = primary(r, os); if (!f) return "";
@@ -158,7 +162,11 @@ function installButtons(ctx, p, r) {
   <span class="meta">${fmtSize(f.size)} · ${esc(info.minOs)}</span>
   ${others.map(o => `<a class="alt" href="${dlLatest(p, o)}">${esc(o.kind)}</a>`).join("")}
 </div>`;
-  }).join("")}${p.install ? `<div class="dl-os dl-help"><a class="btn" href="#howto" data-howto>설치 방법</a><span class="meta">${p.installVideo ? "영상으로 보기" : "처음 열 때 경고가 뜨면"}</span></div>` : ""}</div>`;
+  }).join("")}${p.webApp ? `<div class="dl-os" data-os="phone">
+  <a class="btn" href="${esc(p.webApp.url)}">휴대폰 웹앱 열기</a>
+  <span class="meta">설치·권한 허용 없이 · iPhone · Android</span>
+  <a class="alt" href="#phone">홈 화면에 추가하는 법</a>
+</div>` : ""}${p.install ? `<div class="dl-os dl-help"><a class="btn" href="#howto" data-howto>설치 방법</a><span class="meta">${p.installVideo ? "영상으로 보기" : "처음 열 때 경고가 뜨면"}</span></div>` : ""}</div>`;
 }
 
 export function product(ctx, p, counts, rv = { summary: { count: 0, avg: null, dist: {} }, list: [], mine: null }) {
@@ -197,17 +205,25 @@ export function product(ctx, p, counts, rv = { summary: { count: 0, avg: null, d
     <ol class="qdlg-steps" data-mac>
       <li><kbd>⌘</kbd> + <kbd>Space</kbd> 누르고 <b>터미널</b> 입력 → <kbd>Enter</kbd></li>
       <li>터미널 창에 <kbd>⌘</kbd> + <kbd>V</kbd> (붙여 넣기)</li>
-      <li><kbd>Enter</kbd> → 끝! 잠시 뒤 타이머가 켜져요</li>
+      <li><kbd>Enter</kbd> → 끝! 잠시 뒤 ${esc(p.name)}가 켜져요</li>
     </ol>
     <ol class="qdlg-steps" data-win hidden>
       <li><kbd>⊞ Win</kbd> 누르고 <b>PowerShell</b> 입력 → <kbd>Enter</kbd></li>
       <li>PowerShell 창에 <kbd>Ctrl</kbd> + <kbd>V</kbd> (붙여 넣기)</li>
-      <li><kbd>Enter</kbd> → 끝! 잠시 뒤 타이머가 켜져요</li>
+      <li><kbd>Enter</kbd> → 끝! 잠시 뒤 ${esc(p.name)}가 켜져요</li>
     </ol>
     <div class="qdlg-cmd"><code></code><button type="button" class="qi-copy" data-copy="">다시 복사</button></div>
     <div class="qdlg-actions"><a class="alt" data-file href="#">그냥 설치 파일로 받을래요</a><button type="button" class="btn" data-close>확인</button></div>
   </dialog>` : ""}
 </section>
+${p.webApp ? `<section class="wrap block" id="phone"><h2>휴대폰에서 쓰기</h2>
+  <p class="about">${esc(p.webApp.note)}</p>
+  <div class="phone-box">
+    <figure class="phone-qr"><img src="${esc(p.webApp.qr)}" alt="${esc(p.webApp.url)} QR 코드" width="148" height="148"><figcaption>카메라로 찍으면 열려요</figcaption></figure>
+    <div class="two">${[["ios", "iPhone · iPad (Safari)"], ["android", "Android (Chrome)"]].filter(([k]) => p.webApp[k]).map(([k, t]) => `<div><h3>${t}</h3>${p.webApp.video?.[k] ? `<video class="guide-video phone-video" src="${esc(p.webApp.video[k])}?v=${ctx.assetV || 1}" controls muted playsinline preload="metadata" aria-label="${t} 설치 영상"></video>` : ""}<ol>${p.webApp[k].map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>`).join("")}</div>
+  </div>
+  <p><a class="btn" href="${esc(p.webApp.url)}">웹앱 열기</a> <span class="meta">${esc(p.webApp.url.replace(/^https?:\/\//, ""))}</span></p>
+</section>` : ""}
 ${p.preview || p.screenshots.length ? `<section class="wrap gallery"><h2 id="screenshots">앱 화면</h2>
   <div class="shots" tabindex="0" role="group" aria-labelledby="screenshots">
     ${p.preview ? `<figure class="app-preview">

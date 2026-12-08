@@ -2,7 +2,8 @@
 (function () {
   // 1) 방문자 운영체제를 찾아 그 버튼을 강조(다른 운영체제도 그대로 고를 수 있어요)
   var ua = navigator.userAgent || "", plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
-  var os = /Win/i.test(plat + ua) ? "windows" : /Mac/i.test(plat) && !/iPhone|iPad/.test(ua) ? "macos" : null;
+  var phone = /iPhone|iPad|iPod|Android/i.test(ua) || (/Mac/i.test(plat) && navigator.maxTouchPoints > 1);
+  var os = phone ? "phone" : /Win/i.test(plat + ua) ? "windows" : /Mac/i.test(plat) ? "macos" : null;
   document.querySelectorAll("[data-dl]").forEach(function (box) {
     if (!os) return;
     var mine = box.querySelector('[data-os="' + os + '"]');

@@ -236,3 +236,6 @@ pre{white-space:pre-wrap;font:13px var(--mono);color:var(--muted)}
 .guide-video { display:block; width:100%; border-radius:12px; margin:6px 0 12px; background:#000; aspect-ratio:16/9; }
 .dl-help .btn,.install:has(.mine) .dl-help .btn{background:transparent;color:var(--accent);border:1.5px solid var(--accent-soft)}
 .dl-help .btn:hover{border-color:var(--accent)}
+.phone-box{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap;margin:14px 0}.phone-box .two{flex:1 1 420px}
+.phone-qr{margin:0;text-align:center;flex:0 0 auto}.phone-qr img{border:1px solid var(--line);border-radius:12px;padding:6px;background:#fff}.phone-qr figcaption{font-size:12.5px;color:var(--faint);margin-top:6px}
+#phone ol{padding-left:18px;color:var(--muted);font-size:14.5px}.guide-video.phone-video{max-width:260px;aspect-ratio:auto}

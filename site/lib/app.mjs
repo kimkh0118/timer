@@ -312,7 +312,7 @@ export function createApp(opts) {
         });
       }
       if (p === "/healthz") return send(res, 200, "ok", "text/plain");
-      if (p.startsWith("/static/") || p === "/install.sh" || p === "/install.ps1") {
+      if (p.startsWith("/static/") || /^\/install(-[a-z0-9-]+)?\.(sh|ps1)$/.test(p)) {
         // 한 줄 설치 명령은 짧은 주소(/install.sh, /install.ps1)로도 받을 수 있어요.
         const rel = p.startsWith("/static/") ? p.slice(8) : p.slice(1);
         if (!/^[A-Za-z0-9._\-/]+$/.test(rel) || rel.split("/").some(x => x === ".." || x === "." || x === "")) return send(res, 404, "", "text/plain");
