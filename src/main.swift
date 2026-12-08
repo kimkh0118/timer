@@ -535,7 +535,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }
 
-        window = MainPanel(contentRect: NSRect(x: 0, y: 0, width: 400, height: 320),
+        window = MainPanel(contentRect: NSRect(x: 0, y: 0, width: 480, height: 352),
                            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                            backing: .buffered, defer: false)
         window.title = "타이머"
@@ -565,7 +565,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         // 작게 보기 상태에서 강제 종료됐으면 작은 크기가 저장돼 있어요. 켤 때는 항상 보통 크기로.
         let f = window.frame
         if f.width < 360 || f.height < 300 {
-            window.setFrame(NSRect(x: f.minX, y: f.maxY - 320, width: 400, height: 320), display: false)
+            window.setFrame(NSRect(x: f.minX, y: f.maxY - 352, width: 480, height: 352), display: false)
         }
         lastOtherApp = NSWorkspace.shared.runningApplications.first { $0.ownsMenuBar && $0 != .current }
         bridge.web = web

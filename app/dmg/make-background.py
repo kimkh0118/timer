@@ -40,7 +40,7 @@ def draw(scale):
     d.rounded_rectangle([bx0, by0, bx1, by1], radius=s(12), fill=(255, 255, 255), outline=(225, 225, 230), width=max(1, s(1)))
     f3 = font(s(12.5))
     lines = [
-        "처음 열 때 ‘확인되지 않은 개발자’ 창이 뜨면: Finder에서 타이머를 control-클릭 → 열기",
+        "‘열 수 없음’ 창이 뜨면: 완료 → 시스템 설정 › 개인정보 보호 및 보안 › 아래쪽 ‘그래도 열기’",
         "끌어다 놓지 않고 여기서 타이머를 바로 열어도, 알아서 Applications로 옮겨져요",
     ]
     for i, t in enumerate(lines):
