@@ -229,3 +229,15 @@ pre{white-space:pre-wrap;font:13px var(--mono);color:var(--muted)}
 .qi-cmd code{flex:1;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto;white-space:nowrap}
 .qi-copy{flex:none;border:0;border-radius:7px;padding:7px 12px;background:var(--accent);color:#fff;font-weight:600;font-size:13px;cursor:pointer}
 .qi-copy:hover{filter:brightness(1.08)}
+
+/* 다운로드 버튼 → 설치 명령 복사 안내 창 */
+.qdlg{border:0;border-radius:18px;padding:26px 26px 20px;max-width:460px;width:calc(100% - 32px);box-shadow:0 24px 60px rgba(0,0,0,.25)}
+.qdlg::backdrop{background:rgba(0,0,0,.35)}
+.qdlg h2{margin:0 0 6px;font-size:20px}
+.qdlg-steps{margin:16px 0;padding-left:22px;display:flex;flex-direction:column;gap:10px;font-size:15px;line-height:1.5}
+.qdlg-steps[hidden]{display:none}
+.qdlg kbd{display:inline-block;padding:1px 7px;border-radius:6px;border:1px solid #d2d2d7;border-bottom-width:2px;background:#fafafa;font:600 13px/1.4 -apple-system,system-ui,sans-serif}
+.qdlg-cmd{display:flex;align-items:center;gap:8px;background:#1d1d1f;color:#f5f5f7;border-radius:10px;padding:8px 8px 8px 12px}
+.qdlg-cmd code{flex:1;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto;white-space:nowrap}
+.qdlg-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px}
+.qdlg-actions .btn{min-width:96px}

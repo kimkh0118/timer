@@ -141,11 +141,13 @@ export function projectForm(ctx, fields = {}, error = "") {
   return layout(ctx, { title, description: title, path: "/admin/projects", body, noindex: true });
 }
 
+const quickCmds = ctx => ({ macos: [`curl -fsSL ${ctx.base}/install.sh | bash`, "터미널", "Spotlight(⌘ Space)에서 ‘터미널’을 열고"],
+                           windows: [`irm ${ctx.base}/install.ps1 | iex`, "PowerShell", "시작 메뉴에서 ‘PowerShell’을 열고"] });
+
 // 한 줄 설치: 터미널(맥)·PowerShell(윈도우)에 붙여 넣으면 받기 → 설치 → 실행까지 자동으로 해요.
 function quickInstall(ctx, p, r) {
   if (!r || !p.quickInstall) return "";
-  const cmds = { macos: [`curl -fsSL ${ctx.base}/install.sh | bash`, "터미널", "Spotlight(⌘ Space)에서 ‘터미널’을 열고"],
-                 windows: [`irm ${ctx.base}/install.ps1 | iex`, "PowerShell", "시작 메뉴에서 ‘PowerShell’을 열고"] };
+  const cmds = quickCmds(ctx);
   const rows = Object.keys(p.platforms).filter(os => cmds[os]).map(os => {
     const [cmd, app, how] = cmds[os];
     return `<div class="qi-os" data-os="${os}">
@@ -157,13 +159,14 @@ function quickInstall(ctx, p, r) {
   return `<div class="quick"><p class="qi-head"><strong>가장 쉬운 설치</strong> <span class="meta">한 줄만 붙여 넣으면 끝 · 보안 경고 창 없이</span></p><div class="qi-list" data-dl>${rows}</div></div>`;
 }
 
-function installButtons(p, r) {
+function installButtons(ctx, p, r) {
+  const q = p.quickInstall ? quickCmds(ctx) : {};
   if (!r) return `<p class="meta">아직 배포된 버전이 없어요.</p>`;
   return `<div class="install" data-dl>${Object.entries(p.platforms).map(([os, info]) => {
     const f = primary(r, os); if (!f) return "";
     const others = r.files.filter(x => x.os === os && x !== f);
     return `<div class="dl-os" data-os="${os}">
-  <a class="btn" href="${dl(p, r, f)}">${OS[os]}용 다운로드</a>
+  <a class="btn" href="${dl(p, r, f)}"${q[os] ? ` data-quick="${esc(q[os][0])}" data-quick-app="${q[os][1]}"` : ""}>${OS[os]}용 다운로드</a>
   <span class="meta">${fmtSize(f.size)} · ${esc(info.minOs)}</span>
   ${others.map(o => `<a class="alt" href="${dl(p, r, o)}">${esc(o.kind)}</a>`).join("")}
 </div>`;
@@ -200,7 +203,23 @@ export function product(ctx, p, counts, rv = { summary: { count: 0, avg: null, d
     ${stat(rv.summary.count ? `${rv.summary.avg}★` : "—", `<a href="#reviews">리뷰 ${n(rv.summary.count)}개</a>`)}
   </div>
   ${quickInstall(ctx, p, r)}
-  ${installButtons(p, r)}
+  ${installButtons(ctx, p, r)}
+  ${p.quickInstall ? `<dialog class="qdlg" id="quickDlg" aria-labelledby="qdlg-title">
+    <h2 id="qdlg-title">설치 명령을 복사했어요 ✓</h2>
+    <p class="meta">이제 세 번만 누르면 받기·설치·실행까지 알아서 돼요. 보안 승인 창도 안 떠요.</p>
+    <ol class="qdlg-steps" data-mac>
+      <li><kbd>⌘</kbd> + <kbd>Space</kbd> 누르고 <b>터미널</b> 입력 → <kbd>Enter</kbd></li>
+      <li>터미널 창에 <kbd>⌘</kbd> + <kbd>V</kbd> (붙여 넣기)</li>
+      <li><kbd>Enter</kbd> → 끝! 잠시 뒤 타이머가 켜져요</li>
+    </ol>
+    <ol class="qdlg-steps" data-win hidden>
+      <li><kbd>⊞ Win</kbd> 누르고 <b>PowerShell</b> 입력 → <kbd>Enter</kbd></li>
+      <li>PowerShell 창에 <kbd>Ctrl</kbd> + <kbd>V</kbd> (붙여 넣기)</li>
+      <li><kbd>Enter</kbd> → 끝! 잠시 뒤 타이머가 켜져요</li>
+    </ol>
+    <div class="qdlg-cmd"><code></code><button type="button" class="qi-copy" data-copy="">다시 복사</button></div>
+    <div class="qdlg-actions"><a class="alt" data-file href="#">그냥 설치 파일로 받을래요</a><button type="button" class="btn" data-close>확인</button></div>
+  </dialog>` : ""}
 </section>
 ${p.preview || p.screenshots.length ? `<section class="wrap gallery"><h2 id="screenshots">앱 화면</h2>
   <div class="shots" tabindex="0" role="group" aria-labelledby="screenshots">

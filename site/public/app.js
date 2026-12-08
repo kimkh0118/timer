@@ -12,6 +12,27 @@
     var tag = document.createElement("p"); tag.className = "mine-tag"; tag.textContent = "지금 쓰는 컴퓨터에 맞는 파일";
     mine.insertBefore(tag, mine.firstChild);
   });
+  // 다운로드 버튼: 설치 명령을 자동으로 복사하고 붙여 넣는 법을 보여 줘요(파일로 받기도 고를 수 있어요).
+  var dlg = document.getElementById("quickDlg");
+  if (dlg && dlg.showModal) {
+    document.querySelectorAll("[data-quick]").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;   // 새 탭 등은 그대로 파일로
+        e.preventDefault();
+        var cmd = a.dataset.quick, win = a.dataset.quickApp === "PowerShell";
+        if (navigator.clipboard) navigator.clipboard.writeText(cmd).catch(function () {});
+        dlg.querySelector("code").textContent = cmd;
+        dlg.querySelector("[data-copy]").dataset.copy = cmd;
+        dlg.querySelector("[data-mac]").hidden = win;
+        dlg.querySelector("[data-win]").hidden = !win;
+        dlg.querySelector("[data-file]").href = a.href;
+        dlg.showModal();
+      });
+    });
+    dlg.querySelector("[data-close]").addEventListener("click", function () { dlg.close(); });
+    dlg.querySelector("[data-file]").addEventListener("click", function () { dlg.close(); });
+    dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+  }
   // 한 줄 설치 명령 복사
   document.querySelectorAll("[data-copy]").forEach(function (b) {
     b.addEventListener("click", function () {
