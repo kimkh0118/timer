@@ -7,6 +7,7 @@ env:
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - name: 녹화
         shell: pwsh
@@ -15,21 +16,22 @@ jobs:
           $env:Path += ";C:\ProgramData\chocolatey\bin"
           New-Item -ItemType Directory -Force out | Out-Null
           $steps = @()
-          $rec = Start-Process ffmpeg -ArgumentList "-y -f gdigrab -framerate 15 -t 75 -i desktop -pix_fmt yuv420p raw.mp4" -PassThru -WindowStyle Hidden
+          $rec = Start-Process ffmpeg -ArgumentList "-y -f gdigrab -framerate 15 -t 80 -i desktop -pix_fmt yuv420p raw.mp4" -PassThru -WindowStyle Hidden
           $t0 = Get-Date; function Mark($text) { $script:steps += "{0:N1}|$text" -f ((Get-Date) - $t0).TotalSeconds }
           Start-Sleep 2
           Mark "1. 사이트에서 '윈도우용 다운로드'를 눌러요"
-          Start-Process msedge -ArgumentList "--no-first-run --start-maximized --disable-features=msEdgeSidebarV2 $env:SITE/"
+          Start-Process msedge -ArgumentList "--no-first-run --start-maximized --lang=ko --disable-features=msEdgeSidebarV2,Translate $env:SITE/products/timer"
           Start-Sleep 9
           Mark "2. 설치 파일이 바로 받아져요"
           Start-Process msedge -ArgumentList "$env:SITE/download/timer/latest/win-setup"
           $f = "$env:USERPROFILE\Downloads\Timer-Setup.exe"
           for ($i = 0; $i -lt 25; $i++) { $g = Get-ChildItem "$env:USERPROFILE\Downloads" -Filter "Timer-Setup*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1; if ($g) { $f = $g.FullName; break }; Start-Sleep 1 }
           if (-not (Test-Path $f)) { Invoke-WebRequest "$env:SITE/download/timer/latest/win-setup" -OutFile $f }
-          Start-Sleep 4
-          Mark "3. 다운로드 목록에서 '파일 열기'를 눌러요"
-          Start-Sleep 3
-          Mark "('PC 보호' 창이 뜨면: 추가 정보 → 실행)"
+          Start-Sleep 1
+          Mark "경고가 뜨면: 파일 옆 ··· → '유지' 를 눌러요"
+          Start-Sleep 6
+          Mark "3. '파일 열기'를 눌러요 ('PC 보호' 창이 뜨면 추가 정보 → 실행)"
+          (New-Object -ComObject Shell.Application).MinimizeAll()
           Start-Sleep 3
           Mark "4. 알아서 설치되고 바탕화면에 바로가기가 생겨요"
           Start-Process $f -Wait
@@ -59,19 +61,20 @@ jobs:
 
   mac:
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - name: 녹화
         run: |
           brew install ffmpeg >/dev/null 2>&1 || true
           mkdir -p out; : > out/steps.txt
           T0=$(date +%s.%N 2>/dev/null || python3 -c 'import time;print(time.time())')
-          now() { python3 -c "import time;print(round(time.time()-$T0,1))"; }
+          now() { python3 -c "import time;print(round(time.time()-$T0,3))"; }
           mark() { echo "$(now)|$1" >> out/steps.txt; }
           T0=$(python3 -c 'import time;print(time.time())')
-          screencapture -v -V 80 -x raw.mov & REC=$!
+          mkdir -p fr; ( n=0; while [ ! -f stop ]; do screencapture -x -t jpg "fr/$(printf %05d $n).jpg" && echo "$(now)" >> fr/t.txt; n=$((n+1)); sleep 0.25; done ) & REC=$!
           sleep 2
           mark "1. 사이트에서 '맥용 다운로드'를 누르면 설치 명령이 복사돼요"
-          open -a Safari "$SITE/"
+          open -a Safari "$SITE/products/timer"
           sleep 10
           mark "2. 터미널을 열고(⌘+Space → 터미널) 붙여넣기(⌘V) → Enter"
           printf '#!/bin/bash\nclear\necho "$ curl -fsSL %s/install.sh | bash"\ncurl -fsSL %s/install.sh | bash\n' "$SITE" "$SITE" > "$HOME/설치.command"; chmod +x "$HOME/설치.command"
@@ -82,8 +85,18 @@ jobs:
           open -a "/Applications/타이머.app" 2>/dev/null || true
           sleep 10
           mark "END"
-          wait $REC || true
-          ls -la raw.mov
+          touch stop; wait $REC || true
+          ls fr | wc -l
+          python3 - <<'PY'
+          import os
+          t=[float(x) for x in open("fr/t.txt")]; fs=sorted(f for f in os.listdir("fr") if f.endswith(".jpg"))[:len(t)]
+          with open("list.txt","w") as o:
+              for i,f in enumerate(fs):
+                  d=(t[i+1]-t[i]) if i+1<len(t) else 0.5
+                  o.write(f"file 'fr/{f}'\nduration {d:.3f}\n")
+              o.write(f"file 'fr/{fs[-1]}'\n")
+          PY
+          ffmpeg -y -loglevel error -f concat -safe 0 -i list.txt -vf "fps=15,scale=1920:-2" -pix_fmt yuv420p raw.mov
       - name: 자막
         run: |
           python3 - <<'PY'
