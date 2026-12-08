@@ -8,6 +8,7 @@
   "products": [
     {
       "slug": "timer",
+      "quickInstall": true,
       "name": "타이머",
       "nameEn": "Timer",
       "repo": "kimkh0118/timer",

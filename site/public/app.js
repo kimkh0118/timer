@@ -12,6 +12,14 @@
     var tag = document.createElement("p"); tag.className = "mine-tag"; tag.textContent = "지금 쓰는 컴퓨터에 맞는 파일";
     mine.insertBefore(tag, mine.firstChild);
   });
+  // 한 줄 설치 명령 복사
+  document.querySelectorAll("[data-copy]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var done = function () { b.textContent = "복사됨 ✓"; setTimeout(function () { b.textContent = "복사"; }, 1800); };
+      if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done, function () {});
+      else { var t = document.createElement("textarea"); t.value = b.dataset.copy; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); done(); } catch (e) {} t.remove(); }
+    });
+  });
   // 2) 단축키 표 탭
   document.querySelectorAll("[data-tabs]").forEach(function (tabs) {
     var show = function (name) {

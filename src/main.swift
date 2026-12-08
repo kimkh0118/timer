@@ -159,6 +159,54 @@ func slideshowRunning() -> Bool {
     }
 }
 
+/// DMG 창이나 다운로드·바탕화면에서 바로 켜면, 응용 프로그램 폴더로 알아서 옮기고 거기서 다시 켜요.
+/// (설치 창에서 Applications로 끌어다 놓는 걸 몰라도 돼요. DMG도 알아서 꺼내요.)
+enum Mover {
+    static func moveIfNeeded() -> Bool {
+        let src = Bundle.main.bundlePath, home = NSHomeDirectory(), fm = FileManager.default
+        if src.hasPrefix("/Applications/") || src.hasPrefix(home + "/Applications/") { return false }
+        if src.contains("/build/") { return false }                       // 개발용 빌드는 그대로
+        let fromDmg = src.hasPrefix("/Volumes/")
+        let translocated = src.contains("/AppTranslocation/")
+        let loose = src.hasPrefix(home + "/Downloads/") || src.hasPrefix(home + "/Desktop/")
+        guard fromDmg || translocated || loose else { return false }
+        // /Applications에 쓸 수 없으면 내 계정의 응용 프로그램 폴더로(관리자 암호 없이)
+        var dir = "/Applications"
+        if !fm.isWritableFile(atPath: dir) {
+            dir = home + "/Applications"
+            try? fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        }
+        let dest = dir + "/" + (src as NSString).lastPathComponent
+        let parts = src.split(separator: "/")
+        let volume = fromDmg && parts.count >= 2 ? "/Volumes/" + parts[1] : ""
+        let removeSource = loose && !translocated ? "1" : "0"             // 다운로드 폴더 것은 옮기기(사본을 남기지 않게)
+        // 예전 버전이 켜져 있으면 끄고 새것으로 바꿔요.
+        var pids = [String(ProcessInfo.processInfo.processIdentifier)]
+        if let id = Bundle.main.bundleIdentifier {
+            for other in NSRunningApplication.runningApplications(withBundleIdentifier: id) where other != .current {
+                pids.append(String(other.processIdentifier)); other.terminate()
+            }
+        }
+        let script = """
+        for pid in $2; do n=0; while kill -0 "$pid" 2>/dev/null; do sleep 0.2; n=$((n+1)); [ $n -gt 50 ] && kill -9 "$pid" 2>/dev/null; done; done
+        rm -rf "$1.moving"
+        ditto "$0" "$1.moving" || { open "$0"; exit 1; }
+        rm -rf "$1" && mv "$1.moving" "$1"
+        xattr -dr com.apple.quarantine "$1" 2>/dev/null || true
+        [ "$4" = 1 ] && rm -rf "$0"
+        open "$1"
+        [ -n "$3" ] && hdiutil detach "$3" -quiet
+        exit 0
+        """
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/bash")
+        p.arguments = ["-c", script, src, dest, pids.joined(separator: " "), volume, removeSource]
+        do { try p.run() } catch { return false }
+        NSApp.terminate(nil)
+        return true
+    }
+}
+
 /// 새 버전을 받아서 지금 앱 자리에 바꿔 넣고 다시 켜요.
 final class Updater {
     private var process: Process?
@@ -444,6 +492,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         launchMs = Int(Date().timeIntervalSince(launchedAt) * 1000)
         // 이미 켜진 타이머가 있으면(예: 바탕화면 사본과 응용 프로그램 폴더 사본) 그쪽을 앞으로 부르고 끝나요.
         // 둘이 동시에 켜지면 단축키가 엇갈려요.
+        if smokeMode == nil, Mover.moveIfNeeded() { return }
         if smokeMode == nil, let id = Bundle.main.bundleIdentifier {
             let others = NSRunningApplication.runningApplications(withBundleIdentifier: id).filter { $0 != .current && !$0.isTerminated }
             if let other = others.first {

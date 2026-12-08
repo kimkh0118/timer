@@ -2,7 +2,7 @@
 import * as R from "./render.mjs";
 import { newId, parseCookies, cookie, safeNext, googleAuthUrl, exchangeCode } from "./auth.mjs";
 
-const TYPES = { ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".mp4": "video/mp4", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".webp": "image/webp" };
+const TYPES = { ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".mp4": "video/mp4", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".webp": "image/webp", ".sh": "text/plain; charset=utf-8", ".ps1": "text/plain; charset=utf-8" };
 const BOT = /bot|crawl|spider|slurp|facebookexternalhit|preview|embedly|whatsapp|telegram|discord|curl|wget|python-requests|httpclient|headless/i;
 
 // 진짜 사람이 누른 다운로드만 세요(미리 불러오기·로봇 제외). req.headers는 Headers여도, 보통 객체여도 돼요.
@@ -310,8 +310,9 @@ export function createApp(opts) {
         });
       }
       if (p === "/healthz") return send(res, 200, "ok", "text/plain");
-      if (p.startsWith("/static/")) {
-        const rel = p.slice(8);
+      if (p.startsWith("/static/") || p === "/install.sh" || p === "/install.ps1") {
+        // 한 줄 설치 명령은 짧은 주소(/install.sh, /install.ps1)로도 받을 수 있어요.
+        const rel = p.startsWith("/static/") ? p.slice(8) : p.slice(1);
         if (!/^[A-Za-z0-9._\-/]+$/.test(rel) || rel.split("/").some(x => x === ".." || x === "." || x === "")) return send(res, 404, "", "text/plain");
         const r = opts.staticFile ? await opts.staticFile(rel) : null;
         if (!r) return send(res, 404, "", "text/plain");
