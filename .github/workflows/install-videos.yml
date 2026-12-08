@@ -99,15 +99,21 @@ jobs:
           ffmpeg -y -loglevel error -f concat -safe 0 -i list.txt -vf "fps=15,scale=1920:-2" -pix_fmt yuv420p raw.mov
       - name: 자막
         run: |
+          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
           python3 - <<'PY'
           import subprocess
+          from PIL import Image, ImageDraw, ImageFont
           s=[l.rstrip("\n").split("|",1) for l in open("out/steps.txt",encoding="utf-8") if l.strip()]
-          f=[]
+          font=ImageFont.truetype("/System/Library/Fonts/AppleSDGothicNeo.ttc",40,index=6)
+          args=["ffmpeg","-y","-i","raw.mov"]; chain="[0:v]scale=1280:-2,fps=15[v0]"; last="v0"
           for i in range(len(s)-1):
               a,t=s[i]; b=s[i+1][0]
-              t=t.replace("'","’").replace(":","\\:")
-              f.append(f"drawtext=fontfile=/System/Library/Fonts/AppleSDGothicNeo.ttc:text='{t}':fontsize=40:fontcolor=white:box=1:boxcolor=0x000000AA:boxborderw=18:x=(w-tw)/2:y=h-th-60:enable='between(t,{a},{b})'")
-          subprocess.run(["ffmpeg","-y","-i","raw.mov","-t",s[-1][0],"-vf","scale=1280:-2,fps=15,"+",".join(f),"-c:v","libx264","-crf","30","-preset","slow","-pix_fmt","yuv420p","-an","-movflags","+faststart","out/install-mac.mp4"],check=True)
+              d=ImageDraw.Draw(Image.new("RGBA",(10,10))); w=int(d.textlength(t,font=font))
+              img=Image.new("RGBA",(w+48,72),(0,0,0,170)); ImageDraw.Draw(img).text((24,10),t,font=font,fill="white")
+              img.save(f"cap{i}.png"); args+=["-i",f"cap{i}.png"]
+              chain+=f";[{last}][{i+1}:v]overlay=(W-w)/2:H-h-50:enable='between(t,{a},{b})'[v{i+1}]"; last=f"v{i+1}"
+          args+=["-filter_complex",chain,"-map",f"[{last}]","-t",s[-1][0],"-c:v","libx264","-crf","30","-preset","slow","-pix_fmt","yuv420p","-an","-movflags","+faststart","out/install-mac.mp4"]
+          subprocess.run(args,check=True)
           PY
       - uses: actions/upload-artifact@v4
         if: always()
