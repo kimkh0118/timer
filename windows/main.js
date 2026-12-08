@@ -53,7 +53,7 @@ function createWindow() {
     ...(saved && saved.width >= NORMAL.minWidth && saved.height >= NORMAL.minHeight && visibleOn(saved) ? saved : {}),
     frame: false,
     resizable: true,
-    backgroundColor: "#3a3a3c",
+    backgroundColor: "#2c2c2e",
     title: "타이머",
     icon: path.join(__dirname, "icon.png"),
     show: false,

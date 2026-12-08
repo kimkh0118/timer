@@ -20,10 +20,15 @@ window.addEventListener("DOMContentLoaded", () => {
     /* 빈 곳을 잡고 끌면 창이 움직여요 (버튼·입력칸·시간 숫자는 그대로 눌려요) */
     body:not(.sheet-open) { -webkit-app-region: drag; }
     button, input, select, label, summary, a, .u, .sheet, .time.edit, #time, .winbtns { -webkit-app-region: no-drag; }
-    .winbtns { position: fixed; top: 8px; left: 10px; z-index: 30; display: flex; gap: 6px; }
-    .winbtns button { width: 14px; height: 14px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
-      font-size: 9px; line-height: 14px; color: transparent; }
-    .winbtns:hover button { color: rgba(0,0,0,.55); }
+    /* 맥의 유리(반투명 어두운) 배경과 최대한 같은 색. 색을 고르면 그 색이 이 위에 덮여요. */
+    html { background: linear-gradient(160deg, #3b3b3f 0%, #2a2a2d 55%, #232326 100%); }
+    .hex { font-family: Consolas, ui-monospace, monospace; }
+    /* 창 버튼: 윈도우 사용자도 바로 알 수 있게 ✕(닫기)·−(최소화)를 늘 보여 줘요 */
+    .winbtns { position: fixed; top: 8px; left: 10px; z-index: 30; display: flex; gap: 7px; }
+    .winbtns button { width: 16px; height: 16px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; color: rgba(0,0,0,.62); }
+    .winbtns svg { width: 8px; height: 8px; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; fill: none; }
+    .winbtns button:hover { filter: brightness(.92); color: rgba(0,0,0,.85); }
     .winbtns .wclose { background: #ff5f57; } .winbtns .wmin { background: #febc2e; }
     body.compact .winbtns { display: none; }
   `;
@@ -31,7 +36,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
   const bar = document.createElement("div");
   bar.className = "winbtns";
-  bar.innerHTML = '<button class="wclose" title="닫기" aria-label="닫기">✕</button><button class="wmin" title="최소화" aria-label="최소화">−</button>';
+  bar.innerHTML = '<button class="wclose" title="닫기" aria-label="닫기"><svg viewBox="0 0 8 8"><path d="M1 1l6 6M7 1l-6 6"/></svg></button><button class="wmin" title="최소화" aria-label="최소화"><svg viewBox="0 0 8 8"><path d="M1 4h6"/></svg></button>';
   bar.querySelector(".wclose").onclick = () => ipcRenderer.send("win", "close");
   bar.querySelector(".wmin").onclick = () => ipcRenderer.send("win", "minimize");
   document.body.appendChild(bar);
