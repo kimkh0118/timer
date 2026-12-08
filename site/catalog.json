@@ -129,6 +129,50 @@
       },
       "releases": [
         {
+          "version": "2.0.7",
+          "date": "2026-12-08",
+          "notes": [],
+          "url": "https://github.com/kimkh0118/timer/releases/tag/v2.0.7",
+          "files": [
+            {
+              "id": "win-setup",
+              "os": "windows",
+              "name": "Timer-Setup.exe",
+              "kind": "설치 프로그램(EXE)",
+              "primary": true,
+              "size": 76644321,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.7/Timer-Setup.exe"
+            },
+            {
+              "id": "win-zip",
+              "os": "windows",
+              "name": "Timer-Windows-x64.zip",
+              "kind": "설치 없이 쓰는 ZIP (x64)",
+              "primary": false,
+              "size": 103417598,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.7/Timer-Windows-x64.zip"
+            },
+            {
+              "id": "mac-dmg",
+              "os": "macos",
+              "name": "Timer.dmg",
+              "kind": "디스크 이미지(DMG)",
+              "primary": false,
+              "size": 649728,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.7/Timer.dmg"
+            },
+            {
+              "id": "mac-zip",
+              "os": "macos",
+              "name": "Timer.zip",
+              "kind": "자동 설치 앱(ZIP)",
+              "primary": true,
+              "size": 551836,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.7/Timer.zip"
+            }
+          ]
+        },
+        {
           "version": "2.0.6",
           "date": "2026-12-08",
           "notes": [
@@ -314,52 +358,6 @@
               "primary": true,
               "size": 544149,
               "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.3/Timer.zip"
-            }
-          ]
-        },
-        {
-          "version": "2.0.2",
-          "date": "2026-12-04",
-          "notes": [
-            "시간 단위로 줄이다가 1시간 아래가 되면 \"0:\"을 남기지 않고 바로 분 단위로 넘어가요 (작게 보기 창에서 숫자가 버튼을 덮던 문제도 함께 해결)"
-          ],
-          "url": "https://github.com/kimkh0118/timer/releases/tag/v2.0.2",
-          "files": [
-            {
-              "id": "win-setup",
-              "os": "windows",
-              "name": "Timer-Setup.exe",
-              "kind": "설치 프로그램(EXE)",
-              "primary": true,
-              "size": 74595531,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.2/Timer-Setup.exe"
-            },
-            {
-              "id": "win-zip",
-              "os": "windows",
-              "name": "Timer-Windows-x64.zip",
-              "kind": "설치 없이 쓰는 ZIP (x64)",
-              "primary": false,
-              "size": 101368295,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.2/Timer-Windows-x64.zip"
-            },
-            {
-              "id": "mac-dmg",
-              "os": "macos",
-              "name": "Timer.dmg",
-              "kind": "디스크 이미지(DMG)",
-              "primary": false,
-              "size": 832277,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.2/Timer.dmg"
-            },
-            {
-              "id": "mac-zip",
-              "os": "macos",
-              "name": "Timer.zip",
-              "kind": "자동 설치 앱(ZIP)",
-              "primary": true,
-              "size": 544011,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.2/Timer.zip"
             }
           ]
         }
