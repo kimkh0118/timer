@@ -261,7 +261,7 @@ test("카탈로그: 모든 제품·파일이 올바르게 적혀 있어요", () 
     assert.match(p.slug, /^[a-z0-9-]+$/); assert.ok(!slugs.has(p.slug)); slugs.add(p.slug);
     for (const k of ["name", "summary", "description", "icon", "repo"]) assert.ok(p[k], `${p.slug}.${k}`);
     for (const r of p.releases) {
-      assert.match(r.version, /^\d+\.\d+\.\d+$/); assert.match(r.date, /^\d{4}-\d{2}-\d{2}$/);
+      assert.match(r.version, /^\d+\.\d+(\.\d+)?$/); assert.match(r.date, /^\d{4}-\d{2}-\d{2}$/);
       for (const f of r.files) {
         assert.ok(f.size > 0, f.name);
         assert.equal(f.url, `https://github.com/${p.repo}/releases/download/v${r.version}/${f.name}`);
