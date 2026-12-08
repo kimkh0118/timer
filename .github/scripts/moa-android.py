@@ -5,7 +5,7 @@ sh = lambda *a: subprocess.run([A, "shell", *a], capture_output=True, text=True)
 def dump():
     sh("uiautomator", "dump", "/sdcard/u.xml")
     return subprocess.run([A, "exec-out", "cat", "/sdcard/u.xml"], capture_output=True, text=True).stdout
-def find(labels, tries=6):
+def find(labels, tries=3):
     for _ in range(tries):
         x = dump()
         for n in re.findall(r"<node [^>]*>", x):
@@ -28,7 +28,9 @@ for _ in range(90):
     if sh("getprop", "sys.boot_completed").stdout.strip() == "1" and "com.android.systemui" in sh("dumpsys", "window").stdout: break
 time.sleep(15)
 print("locale", sh("getprop", "persist.sys.locale").stdout.strip(), flush=True)
-sh("sh", "-c", 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line')
+for f in ["/data/local/chrome-command-line", "/data/local/tmp/chrome-command-line"]:
+    sh("sh", "-c", f'echo "_ --disable-fre --no-default-browser-check --no-first-run" > {f}; chmod 644 {f}')
+sh("am", "force-stop", "com.android.chrome")
 sh("am", "set-debug-app", "--persistent", "com.android.chrome")
 sh("am", "start", "-a", "android.intent.action.VIEW", "-d", "about:blank", "-p", "com.android.chrome"); time.sleep(15)
 tap(["나중에", "No thanks", "아니요"], 4); time.sleep(2)
