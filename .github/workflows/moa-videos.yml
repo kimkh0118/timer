@@ -93,7 +93,10 @@ jobs:
       - name: 아이폰 시뮬레이터 준비 (한국어)
         run: |
           brew install ffmpeg >/dev/null 2>&1 || true
-          brew tap facebook/fb >/dev/null && brew install idb-companion >/dev/null 2>&1
+          for t in hashicorp/tap aws/tap; do brew untap --force $t >/dev/null 2>&1 || true; done
+          brew tap facebook/fb || true
+          brew install facebook/fb/idb-companion || brew install idb-companion
+          which idb_companion
           python3 -m pip install --quiet --break-system-packages fb-idb pillow || python3 -m pip install --quiet fb-idb pillow
           RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable']];print(r[-1]['identifier'])")
           DT=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys;d=[x['identifier'] for x in json.load(sys.stdin)['devicetypes'] if 'iPhone-16' in x['identifier'] and 'Pro' not in x['identifier'] and 'Plus' not in x['identifier'] and 'e' not in x['identifier'].split('iPhone-16')[1]];print(d[0] if d else 'com.apple.CoreSimulator.SimDeviceType.iPhone-15')")
