@@ -35,12 +35,21 @@ echo "✓ 완료: $APP"
 if [ "${1:-}" = "--package" ]; then
   rm -f "$ROOT/build/Timer.zip" "$ROOT/build/Timer.dmg"
   ditto -c -k --sequesterRsrc --keepParent "$APP" "$ROOT/build/Timer.zip"
-  DMG_STAGE="$(mktemp -d "$ROOT/build/dmg.XXXXXX")"
-  ditto "$APP" "$DMG_STAGE/$NAME.app"
-  ln -s /Applications "$DMG_STAGE/Applications"
-  cp "$ROOT/app/INSTALL.txt" "$DMG_STAGE/설치 안내.txt"
-  hdiutil create -volname "타이머 설치" -srcfolder "$DMG_STAGE" -ov -format UDZO "$ROOT/build/Timer.dmg"
-  rm -rf "$DMG_STAGE"
+  # 설치 창에 "Applications로 끌어다 놓으세요" 배경 그림을 넣어요(dmgbuild: pip install dmgbuild).
+  # dmgbuild가 없으면 예전처럼 그림 없는 창 + 설치 안내.txt로 만들어요.
+  if command -v dmgbuild >/dev/null 2>&1; then
+    tiffutil -cathidpicheck "$ROOT/app/dmg/background.png" "$ROOT/app/dmg/background@2x.png" -out "$ROOT/build/dmg-bg.tiff"
+    dmgbuild -s "$ROOT/app/dmg/settings.py" -D app="$APP" -D bg="$ROOT/build/dmg-bg.tiff" "타이머 설치" "$ROOT/build/Timer.dmg"
+    rm -f "$ROOT/build/dmg-bg.tiff"
+  else
+    echo "· dmgbuild가 없어서 배경 그림 없이 만들어요 (pip install dmgbuild)" >&2
+    DMG_STAGE="$(mktemp -d "$ROOT/build/dmg.XXXXXX")"
+    ditto "$APP" "$DMG_STAGE/$NAME.app"
+    ln -s /Applications "$DMG_STAGE/Applications"
+    cp "$ROOT/app/INSTALL.txt" "$DMG_STAGE/설치 안내.txt"
+    hdiutil create -volname "타이머 설치" -srcfolder "$DMG_STAGE" -ov -format UDZO "$ROOT/build/Timer.dmg"
+    rm -rf "$DMG_STAGE"
+  fi
   echo "✓ 배포 파일: $ROOT/build/Timer.dmg, $ROOT/build/Timer.zip"
 fi
 
