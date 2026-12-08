@@ -7,4 +7,6 @@ const git = c => { try { return execSync(c, { cwd: __dirname }).toString().trim(
 const commits = +git("git rev-list --count HEAD"), versions = git("git tag").split("\n").filter(Boolean).length + 1;
 fs.writeFileSync(path.join(dst, "credits-stats.js"), `window.CREDIT_STATS = { commits: ${commits}, versions: ${versions} };\n`);
 fs.copyFileSync(path.join(__dirname, "..", "docs", "icon.png"), path.join(__dirname, "icon.png"));
+// 윈도우에는 맥 글꼴이 없어서, 비슷한 Pretendard(OFL 무료 글꼴)를 함께 넣어요.
+for (const f of ["PretendardVariable.woff2", "OFL-Pretendard.txt"]) fs.copyFileSync(path.join(__dirname, "fonts", f), path.join(dst, f));
 console.log("web/ 준비 완료");

@@ -1,7 +1,7 @@
 {
   "name": "timer",
   "productName": "Timer",
-  "version": "2.0.6",
+  "version": "2.0.7",
   "description": "작은 타이머 (윈도우판)",
   "author": "kimkh0118",
   "license": "UNLICENSED",
@@ -35,6 +35,8 @@
     },
     "nsis": {
       "oneClick": true,
+      "runAfterFinish": true,
+      "createDesktopShortcut": "always",
       "perMachine": false,
       "shortcutName": "타이머",
       "uninstallDisplayName": "타이머",

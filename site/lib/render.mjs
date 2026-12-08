@@ -154,7 +154,7 @@ function installButtons(ctx, p, r) {
     const f = primary(r, os); if (!f) return "";
     const others = r.files.filter(x => x.os === os && x !== f);
     return `<div class="dl-os" data-os="${os}">
-  <a class="btn" href="${dlLatest(p, f)}"${q[os] ? ` data-quick="${esc(q[os][0])}" data-quick-app="${q[os][1]}"` : ""}>${OS[os]}용 다운로드</a>
+  <a class="btn" href="${dlLatest(p, f)}"${q[os] && os === "macos" ? ` data-quick="${esc(q[os][0])}" data-quick-app="${q[os][1]}"` : ""}>${OS[os]}용 다운로드</a>
   <span class="meta">${fmtSize(f.size)} · ${esc(info.minOs)}</span>
   ${others.map(o => `<a class="alt" href="${dlLatest(p, o)}">${esc(o.kind)}</a>`).join("")}
 </div>`;

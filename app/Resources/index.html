@@ -9,7 +9,11 @@
   body.light { --fg:#1d1d1f; --dim:rgba(29,29,31,.66); --soft:rgba(0,0,0,.08); --line:rgba(0,0,0,.18); --focus:#1d1d1f; }
   * { box-sizing:border-box; margin:0; }
   html,body { height:100%; overflow:hidden; }
-  body { background:var(--bg); color:var(--fg); font:14px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif; user-select:none; -webkit-user-select:none; transition:background .25s, color .25s; }
+  /* 맥은 시스템 글꼴(SF·애플 SD 고딕), 윈도우는 함께 넣은 Pretendard(맥과 거의 같은 모양)로 보여요.
+     맥판에는 글꼴 파일이 없어서 받으려고 하지 않아요. */
+  @font-face { font-family:"Pretendard"; src:url("PretendardVariable.woff2") format("woff2-variations"), url("PretendardVariable.woff2") format("woff2"); font-weight:45 920; font-display:block; }
+  :root { --sans:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif; }
+  body { background:var(--bg); color:var(--fg); font:14px var(--sans); user-select:none; -webkit-user-select:none; transition:background .25s, color .25s; }
   button { font:inherit; color:inherit; border:0; background:var(--soft); cursor:pointer; }
   button:hover { filter:brightness(1.15); }
   button:active { transform:scale(.96); }
@@ -78,7 +82,7 @@
   .editbtn[aria-pressed="true"] { color:#fff; background:#0a84ff; }
   /* 편집 중: 내 색이 살짝 흔들리고 왼쪽 위에 빨간 −가 생겨요(아이폰 홈 화면처럼). 기본 색은 흐리게. */
   /* 편집 중에 지울 수 있는 색 위에 마우스를 올리면 동그라미가 ×로 바뀌어요. */
-  .sw .del { position:absolute; inset:0; border-radius:50%; background:#ff3b30; color:#fff; font:600 15px/1 -apple-system,sans-serif; display:none; align-items:center; justify-content:center; }
+  .sw .del { position:absolute; inset:0; border-radius:50%; background:#ff3b30; color:#fff; font:600 15px/1 var(--sans); display:none; align-items:center; justify-content:center; }
   .editing .sw.mine:hover .del, .editing .sw.mine:focus-visible .del { display:flex; }
   .editing .sw.mine { animation:jiggle .28s ease-in-out infinite alternate; }
   .editing .sw.mine:nth-child(2n) { animation-delay:-.14s; }
@@ -116,7 +120,7 @@
   .keys td { padding:8px 0; border-top:.5px solid rgba(255,255,255,.1); vertical-align:middle; }
   .keys tr:first-child td { border-top:0; }
   .keys td:last-child { text-align:right; white-space:nowrap; padding-left:10px; }
-  .keys kbd { display:inline-block; min-width:22px; padding:2px 7px; border-radius:6px; background:rgba(255,255,255,.12); box-shadow:inset 0 -1px 0 rgba(0,0,0,.35); font:600 12px -apple-system,system-ui,sans-serif; text-align:center; }
+  .keys kbd { display:inline-block; min-width:22px; padding:2px 7px; border-radius:6px; background:rgba(255,255,255,.12); box-shadow:inset 0 -1px 0 rgba(0,0,0,.35); font:600 12px var(--sans); text-align:center; }
   .keys .off { color:#ff8a8a; font-size:11px; display:block; margin-top:3px; }
   .view { display:flex; flex-direction:column; gap:10px; }
   .view[hidden] { display:none; }
