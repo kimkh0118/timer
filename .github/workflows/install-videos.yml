@@ -18,7 +18,6 @@ jobs:
           $rec = Start-Process ffmpeg -ArgumentList "-y -f gdigrab -framerate 15 -t 75 -i desktop -pix_fmt yuv420p raw.mp4" -PassThru -WindowStyle Hidden
           $t0 = Get-Date; function Mark($text) { $script:steps += "{0:N1}|$text" -f ((Get-Date) - $t0).TotalSeconds }
           Start-Sleep 2
-          Get-Process WindowsTerminal, conhost -ErrorAction SilentlyContinue | ForEach-Object { try { $_.CloseMainWindow() | Out-Null } catch {} }
           Mark "1. 사이트에서 '윈도우용 다운로드'를 눌러요"
           Start-Process msedge -ArgumentList "--no-first-run --start-maximized --disable-features=msEdgeSidebarV2 $env:SITE/"
           Start-Sleep 9
@@ -74,11 +73,12 @@ jobs:
           open -a Safari "$SITE/"
           sleep 10
           mark "2. 터미널을 열고(⌘+Space → 터미널) 붙여넣기(⌘V) → Enter"
-          osascript -e 'tell application "Terminal" to activate' -e 'tell application "Terminal" to do script "curl -fsSL '"$SITE"'/install.sh | bash"'
+          printf '#!/bin/bash\nclear\necho "$ curl -fsSL %s/install.sh | bash"\ncurl -fsSL %s/install.sh | bash\n' "$SITE" "$SITE" > "$HOME/설치.command"; chmod +x "$HOME/설치.command"
+          open -a Terminal "$HOME/설치.command"
           for i in $(seq 1 60); do pgrep -x Timer >/dev/null && break; sleep 1; done
           sleep 2
           mark "3. 알아서 응용 프로그램에 설치되고 타이머가 켜져요! 끝"
-          osascript -e 'tell application "System Events" to set frontmost of (first process whose name is "Timer") to true' 2>/dev/null || true
+          open -a "/Applications/타이머.app" 2>/dev/null || true
           sleep 10
           mark "END"
           wait $REC || true
