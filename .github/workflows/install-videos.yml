@@ -71,15 +71,15 @@ jobs:
           now() { python3 -c "import time;print(round(time.time()-$T0,3))"; }
           mark() { echo "$(now)|$1" >> out/steps.txt; }
           T0=$(python3 -c 'import time;print(time.time())')
-          open -a Safari "$SITE/products/timer"; sleep 20
-          osascript -e 'tell application "Safari" to activate' 2>/dev/null || true; sleep 2
+          open -na "Google Chrome" --args --no-first-run --no-default-browser-check --start-maximized --lang=ko "$SITE/products/timer"; sleep 20
+          open -a "Google Chrome"; sleep 2
           T0=$(python3 -c 'import time;print(time.time())')
           mkdir -p fr; ( n=0; while [ ! -f stop ]; do screencapture -x -t jpg "fr/$(printf %05d $n).jpg" && echo "$(now)" >> fr/t.txt; n=$((n+1)); sleep 0.25; done ) & REC=$!
           sleep 2
           mark "1. 사이트에서 '맥용 다운로드'를 누르면 설치 명령이 복사돼요"
           sleep 7
           mark "2. 터미널을 열고(⌘+Space → 터미널) 붙여넣기(⌘V) → Enter"
-          printf '#!/bin/bash\nclear\necho "$ curl -fsSL %s/install.sh | bash"\ncurl -fsSL %s/install.sh | bash\n' "$SITE" "$SITE" > "$HOME/설치.command"; chmod +x "$HOME/설치.command"
+          printf '#!/bin/bash\nclear\necho "$ curl -fsSL %s/install.sh | bash"\ncurl -fsSL %s/install.sh | bash\nsleep 120\n' "$SITE" "$SITE" > "$HOME/설치.command"; chmod +x "$HOME/설치.command"
           open -a Terminal "$HOME/설치.command"
           for i in $(seq 1 60); do pgrep -x Timer >/dev/null && break; sleep 1; done
           sleep 2
