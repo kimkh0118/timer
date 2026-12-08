@@ -1,0 +1,28 @@
+name: MOAVideo
+options:
+  bundleIdPrefix: local.moa.video
+targets:
+  Host:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.4"
+    sources: [Host]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      CODE_SIGNING_ALLOWED: NO
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.4"
+    sources: [UITests]
+    dependencies: [{ target: Host }]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      CODE_SIGNING_ALLOWED: NO
+schemes:
+  MOAVideo:
+    build:
+      targets: { Host: all, UITests: [test] }
+    test:
+      targets: [UITests]
