@@ -33,6 +33,8 @@ for f in ["/data/local/chrome-command-line", "/data/local/tmp/chrome-command-lin
 sh("am", "force-stop", "com.android.chrome")
 sh("am", "set-debug-app", "--persistent", "com.android.chrome")
 sh("am", "start", "-a", "android.intent.action.VIEW", "-d", "about:blank", "-p", "com.android.chrome"); time.sleep(15)
+print("chrome", sh("dumpsys", "package", "com.android.chrome").stdout.split("versionName=")[1].split()[0] if "versionName=" in sh("dumpsys", "package", "com.android.chrome").stdout else "?", flush=True)
+shot("0-chrome")
 tap(["나중에", "No thanks", "아니요"], 4); time.sleep(2)
 W, H = map(int, re.findall(r"\d+", sh("wm", "size").stdout)[-2:])
 sh("input", "swipe", str(W // 4), str(int(H * .91)), str(W - 20), str(int(H * .91)), "250"); time.sleep(2)
