@@ -9,7 +9,7 @@
     {
       "slug": "timer",
       "quickInstall": true,
-      "installVideo": { "windows": "/static/guide-windows.mp4" },
+      "installVideo": { "macos": "/static/guide-mac.mp4", "windows": "/static/guide-windows.mp4" },
       "name": "타이머",
       "nameEn": "Timer",
       "repo": "kimkh0118/timer",
