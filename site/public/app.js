@@ -10,7 +10,7 @@
     if (!mine) return;
     mine.classList.add("mine");
     box.insertBefore(mine, box.firstChild);
-    var tag = document.createElement("p"); tag.className = "mine-tag"; tag.textContent = "지금 쓰는 컴퓨터에 맞는 파일";
+    var tag = document.createElement("p"); tag.className = "mine-tag"; tag.textContent = os === "phone" ? "지금 쓰는 휴대폰에 맞는 방법" : "지금 쓰는 컴퓨터에 맞는 파일";
     mine.insertBefore(tag, mine.firstChild);
   });
   // 다운로드 버튼: 설치 명령을 자동으로 복사하고 붙여 넣는 법을 보여 줘요(파일로 받기도 고를 수 있어요).
