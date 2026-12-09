@@ -40,7 +40,10 @@ export function createApp(opts) {
   const totals = async () => Object.fromEntries((await store.stats()).total.map(r => [r.product, r.count]));
   // 응답 만들기. res는 쓰지 않지만 예전 코드 모양을 지키려고 첫 칸에 남겨 뒀어요.
   const send = (res, code, body, type = "text/html; charset=utf-8", extra = {}) => {
-    const h = new Headers({ "Content-Type": type, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin" });
+    const h = new Headers({ "Content-Type": type, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin",
+      // 혹시 HTML에 스크립트가 끼어들어도 우리 사이트의 app.js 말고는 실행되지 않게 막아요.
+      "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com",
+      "X-Frame-Options": "DENY" });
     for (const [k, v] of Object.entries(extra)) for (const one of [].concat(v)) h.append(k, one);
     return new Response(code === 204 || code === 304 || body === "" ? (code >= 300 && code < 400 ? null : body) : body, { status: code, headers: h });
   };

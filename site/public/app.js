@@ -1,3 +1,19 @@
+// 받아온 HTML을 페이지에 넣기 전에 검사해요: 실행될 수 있는 태그는 지우고,
+// on으로 시작하는 속성(onerror, onclick 등)과 javascript: 같은 위험한 주소는 없애요.
+var BAD_TAGS = "script,iframe,frame,frameset,object,embed,applet,base,link,meta,style,template,noscript,svg,math,form";
+var URL_ATTRS = { href: 1, src: 1, action: 1, formaction: 1, xlink_href: 1, poster: 1, srcset: 1, background: 1 };
+function sanitize(root) {
+  root.querySelectorAll(BAD_TAGS).forEach(function (el) { el.remove(); });
+  [root].concat(Array.prototype.slice.call(root.querySelectorAll("*"))).forEach(function (el) {
+    Array.prototype.slice.call(el.attributes).forEach(function (attr) {
+      var name = attr.name.toLowerCase(), value = attr.value.replace(/[\u0000-\u0020]/g, "").toLowerCase();
+      if (name.indexOf("on") === 0 || name === "style" || name === "srcdoc") return el.removeAttribute(attr.name);
+      if (URL_ATTRS[name.replace(":", "_")] && !/^(https:|\/(?!\/)|#|\?|$)/.test(value)) el.removeAttribute(attr.name);
+    });
+  });
+  return root;
+}
+
 // 사이트 보조 스크립트: 없어도 모든 내용·링크·양식은 동작해요(점진적 향상).
 (function () {
   // 1) 방문자 운영체제를 찾아 그 버튼을 강조(다른 운영체제도 그대로 고를 수 있어요)
@@ -131,6 +147,7 @@
         var page = new DOMParser().parseFromString(await response.text(), "text/html");
         var nextCards = page.querySelector("#projects #cards");
         if (!nextCards) throw new Error("Project list missing");
+        sanitize(nextCards);   // 페이지에 넣기 전에 위험한 태그·속성을 걸러요 (DOM XSS 막기)
         if (request.signal.aborted) return;
         projects.querySelector("#cards").replaceWith(nextCards);
         var current = new URL(url, location.href).searchParams.get("view") === "web";
