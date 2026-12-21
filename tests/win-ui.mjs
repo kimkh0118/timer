@@ -62,7 +62,8 @@ try {
   await check("+ 버튼으로 시간 늘리기", async () => { const a = await ev(`document.querySelector("#time").textContent`); await click("#plus"); const b = await ev(`document.querySelector("#time").textContent`); return { ok: a !== b, info: `${a} → ${b}` }; });
   await check("− 버튼으로 시간 줄이기", async () => { const a = await ev(`document.querySelector("#time").textContent`); await click("#minus"); const b = await ev(`document.querySelector("#time").textContent`); return { ok: a !== b, info: `${a} → ${b}` }; });
   await check("분/초 단위 누르기", async () => { await click("#ts"); return await ev(`document.querySelector("#ts").classList.contains("sel")`); });
-  await check("키보드 스페이스로 시작", async () => { await key("space"); return { ok: (await label()) === "일시정지", info: await label() }; });
+  await ev(`window.__keys = []; addEventListener("keydown", e => __keys.push([e.code, e.key, document.activeElement && (document.activeElement.id || document.activeElement.tagName), e.defaultPrevented]), true); true`);
+  await check("키보드 스페이스로 시작", async () => { await key("space"); return { ok: (await label()) === "일시정지", info: (await label()) + " " + JSON.stringify(await ev("window.__keys")) + " focus=" + (await ev("document.hasFocus()")) }; });
   await check("키보드 스페이스로 멈춤", async () => { await key("space"); return { ok: (await label()) === "계속", info: await label() }; });
   await check("키보드 ↑로 시간 바꾸기", async () => { const a = await ev(`document.querySelector("#time").textContent`); await key("up"); const b = await ev(`document.querySelector("#time").textContent`); return { ok: a !== b, info: `${a} → ${b}` }; });
   await click("#reset");
@@ -82,7 +83,7 @@ try {
     const c = await ev(`getComputedStyle(document.querySelector(".winbtns .wclose")).color`); return { ok: !/rgba\(0, 0, 0, 0\)|transparent/.test(c), info: c }; });
   await check("설정 열기(톱니)", async () => { input("move", 5, 5); await click("#gear"); return await ev(`!document.querySelector("#sheet").hidden`); });
   await check("설정에서 배경색 고르기", async () => { const a = await ev(`document.body.style.getPropertyValue("--bg")`); await click("#swatches .sw:nth-child(3)"); const b = await ev(`document.body.style.getPropertyValue("--bg")`); return { ok: a !== b, info: `${a} → ${b}` }; });
-  await check("색 직접 고르기 탭 · 색판 끌기", async () => { await click("#tabColor"); await sleep(300); const a = await ev(`document.querySelector("#bgHex").value`); const [x, y] = await at("#sv"); input("drag", x - 40, y - 20, x + 40, y + 20); await sleep(300); const b = await ev(`document.querySelector("#bgHex").value`); return { ok: a !== b, info: `${a} → ${b}` }; });
+  await check("색 직접 고르기 탭 · 색판 끌기", async () => { await click(".sw.rainbow"); await sleep(400); const a = await ev(`document.querySelector("#bgHex").value`); const [x, y] = await at("#sv"); input("drag", x - 40, y - 20, x + 40, y + 20); await sleep(300); const b = await ev(`document.querySelector("#bgHex").value`); return { ok: a !== b, info: `${a} → ${b}` }; });
   await check("음량 슬라이더", async () => { await click("#tabSettings"); await sleep(300); const a = await ev(`document.querySelector("#vol").value`); const [x, y] = await at("#vol"); input("click", x - 50, y); await sleep(300); const b = await ev(`document.querySelector("#vol").value`); return { ok: a !== b, info: `${a} → ${b}` }; });
   await check("Esc로 설정 닫기", async () => { await key("esc"); return await ev(`document.querySelector("#sheet").hidden`); });
   await check("도움말(단축키) 열기", async () => { await click("#gear"); await click("#helpBtn"); const ok = await ev(`!document.querySelector("#helpView").hidden`); await key("esc"); return ok; });
