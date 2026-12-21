@@ -102,11 +102,14 @@
   // 키 입력 하나를 앱 동작으로 바꿔요. 아무 일도 안 하면 null.
   // st: { isMac, editing, panelOpen, finished, running, focusTag }
   function keyAction(e, st) {
+    // 일부 윈도우 입력(원격 데스크톱·화면 키보드·자동 입력 도구)은 e.code를 비워서 보내요. 그럴 땐 e.key로 채워요.
+    const k = e.key || "";
+    const code = e.code || (k === " " ? "Space" : /^[a-z]$/i.test(k) ? "Key" + k.toUpperCase() : /^[0-9]$/.test(k) ? "Digit" + k : k === "/" || k === "?" ? "Slash" : "");
     if (st.editing) return null;                            // 시간 입력칸은 자기 키 처리를 따로 해요
     const cmd = st.isMac ? e.metaKey : e.ctrlKey;
     if (cmd && !e.altKey && !e.shiftKey) {
       if (e.key === ",") return { action: "settings" };
-      if (st.isMac && (e.key === "/" || e.code === "Slash")) return { action: "help" };
+      if (st.isMac && (e.key === "/" || code === "Slash")) return { action: "help" };
       return null;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return null;   // 그 밖의 조합은 운영체제·다른 기능 몫
@@ -114,21 +117,21 @@
     if (e.key === "Escape") return st.panelOpen ? { action: "close" } : st.finished ? { action: "toggle" } : null;
     const tag = st.focusTag || "";
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag)) return null; // 글자를 치는 중에는 가로채지 않아요
-    if (tag === "BUTTON" && (e.code === "Space" || e.key === "Enter")) return null; // 버튼 자체 동작
+    if (tag === "BUTTON" && (code === "Space" || e.key === "Enter")) return null; // 버튼 자체 동작
     const repeatable = /^Arrow(Up|Down)$/.test(e.key) || /^[-+=_]$/.test(e.key);
     if (e.repeat && !repeatable) return null;               // 길게 눌러도 시작·정지가 오가지 않게
-    switch (e.code) {
+    switch (code) {
       case "Space": case "KeyS": return { action: "toggle" };
       case "KeyR": return { action: "reset" };
       case "KeyM": return { action: "compact" };
       case "KeyP": return { action: "pin" };
     }
-    if (e.key === "?" || (e.code === "Slash" && e.shiftKey)) return { action: "help" };
+    if (e.key === "?" || (code === "Slash" && e.shiftKey)) return { action: "help" };
     if (e.key === "ArrowLeft") return { action: "unitBigger" };
     if (e.key === "ArrowRight") return { action: "unitSmaller" };
-    if (e.key === "ArrowUp" || e.key === "+" || e.key === "=" || e.code === "NumpadAdd") return { action: "plus" };
-    if (e.key === "ArrowDown" || e.key === "-" || e.key === "_" || e.code === "NumpadSubtract") return { action: "minus" };
-    const d = /^(Digit|Numpad)([0-9])$/.exec(e.code || "");
+    if (e.key === "ArrowUp" || e.key === "+" || e.key === "=" || code === "NumpadAdd") return { action: "plus" };
+    if (e.key === "ArrowDown" || e.key === "-" || e.key === "_" || code === "NumpadSubtract") return { action: "minus" };
+    const d = /^(Digit|Numpad)([0-9])$/.exec(code);
     const digit = d ? d[2] : /^[0-9]$/.test(e.key) ? e.key : null;
     if (digit !== null && !st.running && !st.finished) return { action: "edit", digit };
     return null;

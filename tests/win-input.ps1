@@ -9,8 +9,9 @@ public class In {
   [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e);
   [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, int e);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint c, uint t);
   public static void Down() { mouse_event(2, 0, 0, 0, 0); } public static void Up() { mouse_event(4, 0, 0, 0, 0); }
-  public static void Key(byte k) { keybd_event(k, 0, 0, 0); System.Threading.Thread.Sleep(30); keybd_event(k, 0, 2, 0); }
+  public static void Key(byte k) { byte sc = (byte)MapVirtualKey(k, 0); keybd_event(k, sc, 0, 0); System.Threading.Thread.Sleep(30); keybd_event(k, sc, 2, 0); }
 }
 "@
 switch ($cmd) {
