@@ -17,9 +17,6 @@ contextBridge.exposeInMainWorld("__winCtl", {
 window.addEventListener("DOMContentLoaded", () => {
   const css = document.createElement("style");
   css.textContent = `
-    /* 빈 곳을 잡고 끌면 창이 움직여요 (버튼·입력칸·시간 숫자는 그대로 눌려요) */
-    body:not(.sheet-open) { -webkit-app-region: drag; }
-    button, input, select, label, summary, a, .u, .sheet, .time.edit, #time, .winbtns { -webkit-app-region: no-drag; }
     /* 맥의 유리(반투명 어두운) 배경과 최대한 같은 색. 색을 고르면 그 색이 이 위에 덮여요. */
     html { background: linear-gradient(160deg, #3b3b3f 0%, #2a2a2d 55%, #232326 100%); }
     .hex { font-family: Consolas, ui-monospace, monospace; }
@@ -42,8 +39,17 @@ window.addEventListener("DOMContentLoaded", () => {
   bar.querySelector(".wmin").onclick = () => ipcRenderer.send("win", "minimize");
   document.body.appendChild(bar);
 
-  // 설정이 열려 있을 때는 빈 곳 클릭으로 설정을 닫아야 하니 끌기를 잠깐 꺼요.
-  const sheet = document.getElementById("sheet");
-  if (sheet) new MutationObserver(() => document.body.classList.toggle("sheet-open", !sheet.hidden))
-    .observe(sheet, { attributes: true, attributeFilter: ["hidden"] });
+  // 창 끌기: 화면(index.html)이 빈 곳을 누르면 startDrag를 보내요. 손을 떼는 순간을 놓치지 않게
+  // 마우스를 붙잡아 두었다가(pointer capture) 떼면 endDrag를 보내요.
+  let dragging = false;
+  const INTERACTIVE = "button, input, select, label, summary, a, .u, .sheet, .time.edit, .credits, .winbtns";
+  document.addEventListener("pointerdown", e => {
+    const sheetEl = document.getElementById("sheet");
+    if (e.button !== 0 || (sheetEl && !sheetEl.hidden) || (e.target.closest && e.target.closest(INTERACTIVE))) return;
+    dragging = true;
+    try { document.documentElement.setPointerCapture(e.pointerId); } catch (_) {}
+  }, true);
+  const stop = () => { if (!dragging) return; dragging = false; ipcRenderer.send("tm", { type: "endDrag" }); };
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) document.addEventListener(ev, stop, true);
+  window.addEventListener("blur", stop);
 });

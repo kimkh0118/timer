@@ -1,0 +1,27 @@
+# 윈도우판을 빌드해서 진짜 마우스·키보드로 모든 버튼·기능을 눌러 보는 점검 (수동 실행 + 윈도우 코드가 바뀌면 자동)
+name: windows-ui
+on:
+  workflow_dispatch:
+  push:
+    paths: [ "windows/**", "app/Resources/**", "tests/win-ui.mjs", "tests/win-input.ps1" ]
+jobs:
+  ui:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run: { shell: pwsh }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: windows/package-lock.json }
+      - name: 빌드
+        working-directory: windows
+        run: |
+          npm ci
+          npm run prepare-web
+          npx electron-builder --win dir --x64 --publish never
+      - name: 진짜 입력으로 눌러 보기
+        run: node tests/win-ui.mjs "windows/dist/win-unpacked/Timer.exe" shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: win-ui-shots, path: shots }

@@ -57,8 +57,9 @@ function createWindow() {
     title: "타이머",
     icon: path.join(__dirname, "icon.png"),
     show: false,
-    // 눌러도 다른 앱(PPT 등)의 키보드 포커스를 뺏지 않아요. 시간 직접 입력할 때만 잠깐 포커스를 받아요.
-    focusable: false,
+    // 윈도우에서는 보통 창처럼 포커스를 받아요: 그래야 클릭·키보드(스페이스·화살표·숫자)가 모두 바로 먹어요.
+    // (다른 앱에서 쓸 때는 전역 단축키가 그대로 동작해요)
+    focusable: true,
     webPreferences: { preload: path.join(__dirname, "preload.js"), backgroundThrottling: false },
   });
   win.loadFile(path.join(WEB, "index.html"));
@@ -141,11 +142,25 @@ function scheduleAlarm(at, tickTimes) {
 }
 
 // ── 키보드가 필요할 때(시간 직접 입력)만 포커스를 받아요 ──
-function needKey() { if (!win) return; wantsKey = true; win.setFocusable(true); win.focus(); }
-function releaseKey() {
-  if (!win) return; wantsKey = false;
-  win.blur();
-  win.setFocusable(false);
+function needKey() { if (!win) return; wantsKey = true; win.focus(); }
+function releaseKey() { wantsKey = false; }
+
+// ── 창 끌기: 윈도우는 CSS 끌기 영역(app-region)이 그 위의 클릭·마우스 올리기를 막아서,
+//    빈 곳을 누르면 여기서 마우스를 따라 창을 직접 옮겨요. 손을 떼면(endDrag) 멈춰요.
+let drag = null;
+function startDrag() {
+  if (!win || drag) return;
+  const c = screen.getCursorScreenPoint(), [x, y] = win.getPosition(), [w, h] = win.getSize();
+  drag = { dx: c.x - x, dy: c.y - y, w, h, timer: setInterval(() => {
+    if (!win || win.isDestroyed() || Date.now() > drag.until) return endDrag();
+    const p = screen.getCursorScreenPoint();
+    win.setBounds({ x: p.x - drag.dx, y: p.y - drag.dy, width: drag.w, height: drag.h });
+  }, 8), until: Date.now() + 60000 };
+}
+function endDrag() {
+  if (!drag) return;
+  clearInterval(drag.timer); drag = null;
+  if (win && !win.isDestroyed()) win.emit("moved");
 }
 
 // ── 엔딩 크레딧: 화면 전체 ──
@@ -173,7 +188,8 @@ ipcMain.on("tm", (_e, b) => {
     case "alarm": scheduleAlarm(b.at, b.ticks); break;
     case "needKey": needKey(); break;
     case "releaseKey": releaseKey(); break;
-    case "startDrag": break;   // 윈도우에서는 빈 곳 끌기를 CSS(app-region)로 처리해요
+    case "startDrag": startDrag(); break;
+    case "endDrag": endDrag(); break;
     case "busy":
       if (b.on && blocker == null) blocker = powerSaveBlocker.start("prevent-app-suspension");
       else if (!b.on && blocker != null) { powerSaveBlocker.stop(blocker); blocker = null; }
