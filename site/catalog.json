@@ -133,6 +133,50 @@
       },
       "releases": [
         {
+          "version": "2.0.9",
+          "date": "2026-12-21",
+          "notes": [],
+          "url": "https://github.com/kimkh0118/timer/releases/tag/v2.0.9",
+          "files": [
+            {
+              "id": "win-setup",
+              "os": "windows",
+              "name": "Timer-Setup.exe",
+              "kind": "설치 프로그램(EXE)",
+              "primary": true,
+              "size": 76644900,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.9/Timer-Setup.exe"
+            },
+            {
+              "id": "win-zip",
+              "os": "windows",
+              "name": "Timer-Windows-x64.zip",
+              "kind": "설치 없이 쓰는 ZIP (x64)",
+              "primary": false,
+              "size": 103418151,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.9/Timer-Windows-x64.zip"
+            },
+            {
+              "id": "mac-dmg",
+              "os": "macos",
+              "name": "Timer.dmg",
+              "kind": "디스크 이미지(DMG)",
+              "primary": false,
+              "size": 649728,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.9/Timer.dmg"
+            },
+            {
+              "id": "mac-zip",
+              "os": "macos",
+              "name": "Timer.zip",
+              "kind": "자동 설치 앱(ZIP)",
+              "primary": true,
+              "size": 552017,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.9/Timer.zip"
+            }
+          ]
+        },
+        {
           "version": "2.0.8",
           "date": "2026-12-21",
           "notes": [],
@@ -312,53 +356,6 @@
               "primary": true,
               "size": 551629,
               "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.5/Timer.zip"
-            }
-          ]
-        },
-        {
-          "version": "2.0.4",
-          "date": "2026-12-04",
-          "notes": [
-            "초기화를 누르면 이번 카운트다운을 처음 시작할 때의 시간으로 돌아가요. 실행 중에 시간을 더하거나 빼고, 일시정지 후 재개해도 그 값이 유지돼요.",
-            "Windows의 Ctrl + Alt + 왼쪽/오른쪽 화살표 단위 변경과 키별로 나뉜 도움말도 포함돼요."
-          ],
-          "url": "https://github.com/kimkh0118/timer/releases/tag/v2.0.4",
-          "files": [
-            {
-              "id": "win-setup",
-              "os": "windows",
-              "name": "Timer-Setup.exe",
-              "kind": "설치 프로그램(EXE)",
-              "primary": true,
-              "size": 74595630,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.4/Timer-Setup.exe"
-            },
-            {
-              "id": "win-zip",
-              "os": "windows",
-              "name": "Timer-Windows-x64.zip",
-              "kind": "설치 없이 쓰는 ZIP (x64)",
-              "primary": false,
-              "size": 101368525,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.4/Timer-Windows-x64.zip"
-            },
-            {
-              "id": "mac-dmg",
-              "os": "macos",
-              "name": "Timer.dmg",
-              "kind": "디스크 이미지(DMG)",
-              "primary": false,
-              "size": 828735,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.4/Timer.dmg"
-            },
-            {
-              "id": "mac-zip",
-              "os": "macos",
-              "name": "Timer.zip",
-              "kind": "자동 설치 앱(ZIP)",
-              "primary": true,
-              "size": 544310,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.4/Timer.zip"
             }
           ]
         }
