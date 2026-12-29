@@ -26,6 +26,7 @@ jobs:
       - if: inputs.build
         working-directory: windows
         run: |
+          Remove-Item Env:GH_TOKEN   # 있으면 electron-builder가 올릴 곳을 찾다가 실패해요
           npm ci
           npm run prepare-web
           npx electron-builder --win nsis --x64 --publish never
