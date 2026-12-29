@@ -32,7 +32,7 @@ jobs:
           Copy-Item (Get-ChildItem dist -Filter "Timer-Setup*.exe" | Select-Object -First 1).FullName ..\new-setup.exe -Force
           # 지금 코드의 업데이트 버튼을 점검하려고, 같은 코드를 옛 버전 번호로 한 번 더 빌드해요(그 버튼이 최신 릴리스로 올려야 해요).
           Remove-Item dist -Recurse -Force
-          npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=1.9.0
+          npx electron-builder --win nsis --x64 --publish never '-c.extraMetadata.version=1.9.0'
           Copy-Item (Get-ChildItem dist -Filter "Timer-Setup*.exe" | Select-Object -First 1).FullName ..\old-setup.exe -Force
       - name: 써 보면서 녹화
         run: |
