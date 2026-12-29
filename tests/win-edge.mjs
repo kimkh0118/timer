@@ -128,7 +128,7 @@ await stage("다른 앱과 함께", async () => {
   const toNote = async () => { input("click", 60, 740); ps(`$w = New-Object -ComObject WScript.Shell; $w.AppActivate((Get-Process notepad | Select-Object -First 1).Id) | Out-Null`); await sleep(500); };
   await toNote();
   await check("다른 앱", "메모장 쓰는 중 Ctrl+Alt+S로 시작", async () => { const f = input("fg"); input("combo", VK.s, "ctrl+alt"); await sleep(400); const l = await label(), f2 = input("fg"); return { ok: l === "일시정지" && /notepad/i.test(f) && f2 === f, info: `앞 창 ${f} → ${f2}, ${l}` }; });
-  await check("다른 앱", "Ctrl+Alt+R로 초기화", async () => { input("combo", VK.r, "ctrl+alt"); await sleep(300); return { ok: (await label()) === "시작", info: await label() }; });
+  await check("다른 앱", "Ctrl+Alt+R로 초기화", async () => { if ((await label()) !== "일시정지") await ev("start()"); input("combo", VK.r, "ctrl+alt"); await sleep(400); return { ok: (await label()) === "시작", info: await label() }; });
   await check("다른 앱", "Ctrl+Alt+P 고정하면 최대화한 메모장 위에 보임", async () => {
     input("combo", VK.p, "ctrl+alt"); await sleep(400);
     ps(`Add-Type 'using System;using System.Runtime.InteropServices;public class S{[DllImport("user32.dll")]public static extern bool ShowWindow(IntPtr h,int c);}'; [S]::ShowWindow((Get-Process notepad | Select-Object -First 1).MainWindowHandle, 3)`); await sleep(700);
@@ -150,10 +150,10 @@ await stage("창", async () => {
 
 await stage("다시 켜기", async () => {
   await click("#gear").catch(() => {}); await click("#swatches .sw:nth-child(4)"); await key("esc"); await setTime("1230"); await click("#pin");
-  const b = await box(), bg = await ev("S.bg"); await click(".winbtns .wclose"); await sleep(2000);
+  const b = await box(), bg = await ev("S.bg"), was = await ev("[S.onTop, JSON.stringify(localStorage)]"); await click(".winbtns .wclose"); await sleep(2000);
   await check("다시 켜기", "✕로 완전히 꺼짐", async () => { const c = ps("@(Get-Process Timer -ErrorAction SilentlyContinue).Count"); return { ok: c === "0", info: `남은 프로세스 ${c}개` }; });
   await killAll(); await launch();
-  await check("다시 켜기", "색 · 시간 · 고정 · 위치가 그대로", async () => { const c = await box(), v = await ev("[S.bg, S.total, S.onTop]"); return { ok: v[0] === bg && v[1] === 750 && v[2] === true && c.join() === b.join(), info: `${JSON.stringify(v)} ${b} → ${c}` }; });
+  await check("다시 켜기", "색 · 시간 · 고정 · 위치가 그대로", async () => { const c = await box(), v = await ev("[S.bg, S.total, S.onTop]"); return { ok: v[0] === bg && v[1] === 750 && v[2] === true && c.join() === b.join(), info: `끄기 전 고정=${was[0]} → 켠 뒤 ${JSON.stringify(v)}, 위치 ${b} → ${c}` }; });
   await click("#pin");
   await check("다시 켜기", "화면 밖으로 밀어 두고 꺼도 다시 보임", async () => { const p = await empty(), q = await box(); input("drag", p[0], p[1], 1022, 720); await sleep(500); const o = await box(); input("combo", VK.f4, "alt"); await sleep(2000); const c = ps("@(Get-Process Timer -ErrorAction SilentlyContinue).Count"); await killAll(); await launch(); const r = await box(); return { ok: r[0] + 80 < 1024 && r[1] + 80 < 720, info: `${q} → ${o} → 다시 켜면 ${r} (Alt+F4 뒤 ${c}개)` }; });
   await check("다시 켜기", "설정 파일이 깨져도 켜짐", async () => { await killAll(); for (const d of ["timer", "Timer", "타이머"]) { const f = path.join(process.env.APPDATA, d); if (existsSync(f)) writeFileSync(path.join(f, "window.json"), "{깨진 파일"); } await launch(); await click("#play"); const l = await label(); await click("#reset"); return { ok: l === "일시정지", info: l }; });

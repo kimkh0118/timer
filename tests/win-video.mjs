@@ -12,5 +12,5 @@ rs.forEach((r, i) => {
   f.push(`drawtext=${base}:textfile=cap/${i}r.txt:fontsize=26:fontcolor=white:box=1:boxcolor=${r.ok ? "0x1b8a3a" : "0xc62828"}:boxborderw=12:x=20:y=74:enable='between(t,${Math.max(r.from, end - 1.6).toFixed(2)},${end.toFixed(2)})'`);
 });
 writeFileSync("filter.txt", f.join(",\n"));
-const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", raw, "-filter_script:v", "filter.txt", "-c:v", "libx264", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], { stdio: "inherit" });
+const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", raw, "-/filter:v", "filter.txt", "-c:v", "libx264", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], { stdio: "inherit" });
 process.exit(r.status);
