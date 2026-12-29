@@ -1,0 +1,46 @@
+# 윈도우판을 까다로운 상황에서 써 보고 녹화해요: 업데이트·알람·다른 앱·다시 켜기·화면 배율·인터넷 끊김·제거 (수동 실행)
+# 기본은 사이트에서 받는 최신 릴리스를 점검해요. build=true면 지금 코드를 빌드해서 점검해요.
+name: windows-edge
+on:
+  workflow_dispatch:
+    inputs:
+      build: { type: boolean, default: false, description: 지금 코드를 빌드해서 점검 }
+      old: { type: string, default: v2.0.8, description: 업데이트를 시작할 이전 버전 }
+permissions: { contents: read }
+jobs:
+  edge:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run: { shell: pwsh }
+    env: { GH_TOKEN: "${{ github.token }}", OLD: "${{ inputs.old }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: 준비
+        run: |
+          choco install ffmpeg -y --no-progress | Out-Null
+          gh release download $env:OLD -p Timer-Setup.exe -O old-setup.exe
+          gh release download -p Timer-Setup.exe -O new-setup.exe
+      - if: inputs.build
+        working-directory: windows
+        run: |
+          npm ci
+          npm run prepare-web
+          npx electron-builder --win nsis --x64 --publish never
+          Copy-Item (Get-ChildItem dist -Filter "Timer-Setup*.exe" | Select-Object -First 1).FullName ..\new-setup.exe -Force
+      - name: 써 보면서 녹화
+        run: |
+          $env:Path += ";C:\ProgramData\chocolatey\bin"
+          $psi = New-Object System.Diagnostics.ProcessStartInfo "ffmpeg", "-y -loglevel error -f gdigrab -framerate 10 -i desktop -c:v libx264 -preset ultrafast -crf 22 -pix_fmt yuv420p raw.mkv"
+          $psi.RedirectStandardInput = $true; $psi.UseShellExecute = $false
+          $rec = [System.Diagnostics.Process]::Start($psi)
+          while (-not (Test-Path raw.mkv)) { Start-Sleep -m 50 }
+          $env:REC_START = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+          node tests/win-edge.mjs "$PWD\new-setup.exe" "$PWD\old-setup.exe" edge
+          $rec.StandardInput.Write("q"); $rec.WaitForExit(20000) | Out-Null
+          node tests/win-video.mjs raw.mkv edge/results.json edge/windows-test.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: win-edge, path: edge }
