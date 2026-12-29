@@ -5,10 +5,22 @@ export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;"
 export const fmtSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 const OS = { macos: "macOS", windows: "Windows" };
 
-function layout(ctx, { title, description, path, body, jsonLd, noindex, shareImage }) {
+// 선 두께와 끝 모양이 같은 아이콘 한 벌
+const ICONS = {
+  home: '<path d="M4 11.2 12 4.5l8 6.7V18a2 2 0 0 1-2 2h-3.5v-5h-5v5H6a2 2 0 0 1-2-2z"/>',
+  chat: '<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-6.5L8 20.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/>',
+  user: '<circle cx="12" cy="8.2" r="3.7"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/>',
+  prev: '<path d="m14.5 6-6 6 6 6"/>', next: '<path d="m9.5 6 6 6-6 6"/>',
+};
+const icon = k => `<svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">${ICONS[k]}</svg>`;
+
+function layout(ctx, { title, description, path, body, jsonLd, noindex, shareImage, app }) {
   const { site, base } = ctx;
   const url = base + path;
   const navLink = (href, text) => `<a href="${href}"${path === href ? ' aria-current="page"' : ""}>${text}</a>`;
+  const loginHref = `/login?next=${encodeURIComponent(ctx.path || "/")}`;
+  const me = ctx.user ? (ctx.user.admin ? ["/admin", "관리"] : ["/me/inquiries", "내 문의"]) : [loginHref, "로그인"];
+  const tab = (href, k, text, on) => `<a href="${href}"${on ? ' aria-current="page"' : ""}>${icon(k)}<span>${text}</span></a>`;
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -30,24 +42,25 @@ ${shareImage ? `<meta property="og:image" content="${esc(base + shareImage)}">
 <meta property="og:image:alt" content="kimkh_0118 스토어">
 <meta name="twitter:card" content="summary_large_image">` : ""}
 <meta property="og:locale" content="ko_KR">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f2f3f7">
 <link rel="icon" type="image/png" href="/static/store-idea-app-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="preload" href="/static/fonts/pretendard-core.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/fonts/pretendard.css?v=${ctx.assetV || 1}">
 <link rel="stylesheet" href="/static/style.css?v=${ctx.assetV || 1}">
 ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>` : ""}
 </head>
-<body>
+<body${app ? ` class="app-${esc(app)}"` : ""}>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
 <header class="top"><div class="wrap">
-  <a class="brand" href="/" aria-label="${esc(site.name)} 홈"><img src="/static/store-idea-app-icon.png" alt="" width="44" height="44"></a>
-  <nav aria-label="주요 메뉴">${navLink("/", "홈")}${navLink("/support", "오류 문의")}${ctx.user ? `${ctx.user.admin ? navLink("/admin", "관리") : navLink("/me/inquiries", "내 문의")}<form method="post" action="/logout"><button class="linkish" type="submit" title="${esc(ctx.user.email)}">로그아웃</button></form>` : `<a class="login-btn" href="/login?next=${encodeURIComponent(ctx.path || "/")}">로그인</a>`}</nav>
+  <a class="brand" href="/" aria-label="${esc(site.name)} 홈"><img src="/static/store-idea-app-icon.png" alt="" width="40" height="40"><span>${esc(site.name.split(" ")[0])}</span></a>
+  <nav aria-label="주요 메뉴">${navLink("/", "홈")}${navLink("/support", "오류 문의")}${ctx.user ? `${ctx.user.admin ? navLink("/admin", "관리") : navLink("/me/inquiries", "내 문의")}<form method="post" action="/logout"><button class="linkish" type="submit" title="${esc(ctx.user.email)}">로그아웃</button></form>` : `<a class="login-btn" href="${loginHref}">로그인</a>`}</nav>
 </div></header>
 <main id="main">${body}</main>
 <footer class="foot"><div class="wrap">
   <p>${esc(site.name)}</p>
   <nav aria-label="아래쪽 메뉴"><a href="/">홈</a><a href="/support">오류 문의</a><a href="https://github.com/${esc(site.repoOwner)}" rel="noopener">GitHub</a></nav>
 </div></footer>
+<nav class="tabbar" aria-label="빠른 메뉴">${tab("/", "home", "홈", path === "/")}${tab("/support", "chat", "오류 문의", path === "/support")}${tab(me[0], "user", me[1], path === me[0] || path === "/login")}</nav>
 <script src="/static/app.js?v=${ctx.assetV || 1}" defer></script>
 </body>
 </html>`;
@@ -62,46 +75,44 @@ const dlLatest = (p, f) => `/download/${p.slug}/latest/${f.id}`;
 const n = x => (x || 0).toLocaleString("ko-KR");
 const short = c => c >= 10000 ? (c / 10000).toFixed(c >= 100000 ? 0 : 1).replace(/\.0$/, "") + "만" : n(c);
 
+// 앱을 보여 주는 무대: 타이머는 그 자리에서 눌러 보는 진짜 타이머(app.js), 다른 앱은 화면 사진이에요.
+function stage(p) {
+  if (p.showcase === "timer") return `<div class="stage"><div class="demo" data-demo role="group" aria-label="타이머 써 보기">
+    <div class="demo-row"><button type="button" class="demo-step" data-demo-step="-60" aria-label="1분 빼기" disabled>−</button><output class="demo-time" role="timer" aria-live="off">05:00</output><button type="button" class="demo-step" data-demo-step="60" aria-label="1분 더하기" disabled>+</button></div>
+    <progress class="demo-bar" max="1" value="1" aria-hidden="true"></progress>
+    <div class="demo-row"><button type="button" class="demo-btn" data-demo-reset disabled>초기화</button><button type="button" class="demo-btn demo-go" data-demo-go disabled>시작</button></div>
+  </div><p class="demo-hint">받기 전에 여기서 눌러 보세요</p></div>`;
+  const s = p.screenshots?.[0];
+  return s ? `<div class="stage stage-shot"><img src="${esc(s.src)}" alt="${esc(s.alt)}" width="${s.width}" height="${s.height}"></div>` : "";
+}
+
 export function home(ctx, counts, ratings = {}, view = "apps", projects = []) {
   const { site, catalog } = ctx;
   const web = view === "web";
   const owner = encodeURIComponent(site.repoOwner);
   const timer = catalog.products.find(p => p.slug === "timer");
+  const chips = p => `<span class="chips">${ratings[p.slug]?.count ? `<span>★ ${ratings[p.slug].avg}</span>` : ""}<span>${short(counts[p.slug])}회 받음</span><span>${Object.keys(p.platforms).map(o => OS[o]).join(", ")}</span></span>`;
+  // showcase가 있는 앱은 앱의 색으로 물든 큰 카드로, 없는 앱은 줄로 보여 줘요.
   const tiles = catalog.products.map(p => {
-    return `<li class="tile" data-search="${esc([p.name, p.nameEn, p.summary, ...(p.keywords || [])].join(" ").toLowerCase())}">
+    const search = `data-search="${esc([p.name, p.nameEn, p.summary, ...(p.keywords || [])].join(" ").toLowerCase())}"`;
+    if (p.showcase) return `<li class="show show-${esc(p.slug)}" ${search}>
+  <div class="show-text"><img class="appicon" src="${esc(p.icon)}" alt="" width="60" height="60">
+    <h2><a href="/products/${p.slug}">${esc(p.name)}</a></h2><p>${esc(p.summary)}</p>${chips(p)}</div>
+  ${stage(p)}
+</li>`;
+    return `<li class="tile" ${search}>
   <a href="/products/${p.slug}">
-    <img class="appicon" src="${esc(p.icon)}" alt="" width="72" height="72">
-    <span class="tile-body"><strong>${esc(p.name)}</strong><span class="sub">${esc(p.summary)}</span>
-    <span class="chips">${ratings[p.slug]?.count ? `<span>★ ${ratings[p.slug].avg}</span>` : ""}<span>${short(counts[p.slug])}회 받음</span><span>${Object.keys(p.platforms).map(o => OS[o]).join(" · ")}</span></span></span>
+    <img class="appicon" src="${esc(p.icon)}" alt="" width="64" height="64">
+    <span class="tile-body"><strong>${esc(p.name)}</strong><span class="sub">${esc(p.summary)}</span>${chips(p)}</span><span class="pill-btn">보기</span>
   </a>
 </li>`;
   }).join("\n");
   const projectTiles = projects.map(p => `<li class="tile" data-search="${esc(`${p.name} ${p.summary}`.toLowerCase())}">
-    <a href="${p.file_name ? `/project-files/${p.id}` : esc(p.url)}">${p.image_type ? `<img class="project-photo" src="/project-images/${p.id}" width="72" height="72" alt="" loading="lazy">` : ""}<span class="tile-body"><strong>${esc(p.name)}</strong><span class="sub">${esc(p.summary)}</span></span><span class="project-action">${web ? "사이트 열기" : p.file_name ? "다운로드" : "다운로드 보기"} <span aria-hidden="true">↗</span></span></a>
+    <a href="${p.file_name ? `/project-files/${p.id}` : esc(p.url)}">${p.image_type ? `<img class="project-photo" src="/project-images/${p.id}" width="64" height="64" alt="" loading="lazy">` : ""}<span class="tile-body"><strong>${esc(p.name)}</strong><span class="sub">${esc(p.summary)}</span></span><span class="pill-btn">${web ? "열기" : "받기"}</span></a>
   </li>`).join("");
-  const body = `<section class="banner" data-banner aria-label="추천 프로젝트">
-  <div class="banner-slide banner-profile" data-slide>
-    <div class="wrap banner-content">
-      <p>개발자</p>
-      <h1>kimkh_0118</h1>
-      <div class="actions">
-        <a class="btn ghost" href="https://github.com/${owner}">GitHub 프로필 <span aria-hidden="true">↗</span></a>
-        ${timer?.repo ? `<a class="btn ghost" href="https://github.com/${esc(timer.repo)}">타이머 소스 코드 <span aria-hidden="true">↗</span></a>` : ""}
-      </div>
-    </div>
-  </div>
-  ${timer ? `<div class="banner-slide banner-timer" data-slide hidden>
-    <div class="wrap banner-content">
-      <h2>${esc(timer.name)}</h2>
-      <p>${esc(timer.summary)}</p>
-      <div class="actions"><a class="btn" href="/products/timer">타이머 보기</a></div>
-    </div>
-  </div>` : ""}
-  <div class="banner-controls wrap" hidden>
-    <button type="button" class="banner-pause" data-banner-action="pause" aria-label="배너 멈추기"></button>
-    <button type="button" class="banner-dot" data-banner-page="0" aria-label="개발자 배너" aria-current="true"></button>
-    ${timer ? '<button type="button" class="banner-dot" data-banner-page="1" aria-label="타이머 배너"></button>' : ""}
-  </div>
+  const body = `<section class="wrap intro">
+  <h1>${esc(site.tagline)}</h1>
+  <img src="/static/store-idea-app-icon.png" alt="" width="200" height="200">
 </section>
 <section class="wrap projects" id="projects">
   <div class="project-toolbar">
@@ -113,11 +124,15 @@ export function home(ctx, counts, ratings = {}, view = "apps", projects = []) {
     ${ctx.user?.admin ? `<a class="btn project-add" href="/admin/projects?kind=${view}">+ ${web ? "웹" : "앱"} 추가</a>` : ""}
   </div>
   <ul class="tiles" id="cards">${web ? `<li class="tile" data-search="${esc(site.name.toLowerCase())} 앱 스토어 설치 파일 다운로드"><a href="/">
-    <img class="appicon" src="/static/store-idea-app-icon.png" alt="" width="72" height="72">
-    <span class="tile-body"><strong>${esc(site.name)}</strong><span class="sub">앱을 둘러보고 설치 파일을 받는 이 사이트예요</span></span>
+    <img class="appicon" src="/static/store-idea-app-icon.png" alt="" width="64" height="64">
+    <span class="tile-body"><strong>${esc(site.name)}</strong><span class="sub">앱을 둘러보고 설치 파일을 받는 이 사이트예요</span></span><span class="pill-btn">열기</span>
   </a></li>` : tiles}${projectTiles}</ul>
-  <p id="empty" class="empty" role="status" hidden>검색 결과가 없어요.</p>
-</section>`;
+  <p id="empty" class="empty" role="status" hidden>검색 결과가 없어요. 다른 말로 찾아보세요.</p>
+</section>
+<section class="wrap"><div class="maker">
+  <div><h2>kimkh_0118</h2><p>이 스토어의 앱을 만드는 개발자예요.</p></div>
+  <div class="actions"><a class="btn soft" href="https://github.com/${owner}">GitHub 프로필</a>${timer?.repo ? `<a class="btn soft" href="https://github.com/${esc(timer.repo)}">타이머 소스 코드</a>` : ""}</div>
+</div></section>`;
   return layout(ctx, {
     title: "kimkh_0118 스토어", description: "타이머 다운로드와 앱·웹 프로젝트, GitHub 링크를 한곳에서.", path: "/", body, shareImage: "/static/store-share-title.jpg",
     jsonLd: { "@context": "https://schema.org", "@type": "WebSite", name: site.name, url: ctx.base + "/" },
@@ -159,12 +174,12 @@ function installButtons(ctx, p, r) {
     const others = r.files.filter(x => x.os === os && x !== f);
     return `<div class="dl-os" data-os="${os}">
   <a class="btn" href="${dlLatest(p, f)}"${p.quickInstall && os === "macos" ? ` data-quick="${esc(macCmd(ctx, p))}"` : ""}>${OS[os]}용 다운로드</a>
-  <span class="meta">${fmtSize(f.size)} · ${esc(info.minOs)}</span>
+  <span class="meta">${esc(info.minOs)}, ${fmtSize(f.size)}</span>
   ${others.map(o => `<a class="alt" href="${dlLatest(p, o)}">${esc(o.kind)}</a>`).join("")}
 </div>`;
   }).join("")}${p.webApp ? `<div class="dl-os" data-os="phone">
   <a class="btn" href="${esc(p.webApp.url)}">휴대폰 웹앱 열기</a>
-  <span class="meta">설치 없이 바로 · iPhone · Android</span>
+  <span class="meta">iPhone과 Android에서 설치 없이</span>
   <a class="alt" href="#phone">홈 화면에 추가하는 법</a>
 </div>` : ""}${p.install ? `<div class="dl-os dl-help"><a class="btn" href="#howto" data-howto>설치 방법</a><span class="meta">${p.installVideo ? "영상과 함께 차례대로" : "차례대로 따라 하기"}</span></div>` : ""}</div>`;
 }
@@ -183,21 +198,22 @@ export function product(ctx, p, counts, rv = { summary: { count: 0, avg: null, d
     ...(r ? { softwareVersion: r.version, datePublished: r.date, downloadUrl: r.files.map(f => ctx.base + dl(p, r, f)), fileSize: fmtSize(sizes[0]?.size || r.files[0].size) } : {}),
   };
   const stat = (v, k) => `<div class="stat"><strong>${v}</strong><span>${k}</span></div>`;
-  const body = `<section class="wrap app-head">
-  <img class="appicon big" src="${esc(p.icon)}" alt="${esc(p.name)} 아이콘" width="112" height="112">
-  <div class="app-title">
+  const body = `<section class="wrap"><div class="hero${p.showcase ? ` show-${esc(p.slug)}` : ""}">
+  <div class="hero-text">
+    <img class="appicon big" src="${esc(p.icon)}" alt="${esc(p.name)} 아이콘" width="96" height="96">
     <h1>${esc(p.name)}</h1>
-    <a class="dev" href="/">${esc(ctx.site.repoOwner)}</a>
     <p class="tag">${esc(p.summary)}</p>
+    ${installButtons(ctx, p, r)}
   </div>
-</section>
+  ${p.showcase ? stage(p) : ""}
+</div></section>
 <section class="wrap">
   <div class="stats">
     ${stat(short(counts[p.slug]) + "회", "다운로드 요청 수")}
-    ${r ? stat("v" + esc(r.version), esc(r.date.replace(/-/g, "."))) : ""}
     ${stat(rv.summary.count ? `${rv.summary.avg}★` : "—", `<a href="#reviews">리뷰 ${n(rv.summary.count)}개</a>`)}
+    ${r ? stat("v" + esc(r.version), esc(r.date.replace(/-/g, "."))) : ""}
+    ${stat("무료", "가격")}
   </div>
-  ${installButtons(ctx, p, r)}
   ${p.quickInstall ? `<dialog class="qdlg" id="quickDlg" aria-labelledby="qdlg-title">
     <h2 id="qdlg-title">설치 명령을 복사했어요</h2>
     <p class="meta">아래 순서대로 하면 받기·설치·실행까지 한 번에 끝나요. 보안 경고도 안 떠요.</p>
@@ -210,15 +226,15 @@ export function product(ctx, p, counts, rv = { summary: { count: 0, avg: null, d
     <div class="qdlg-actions"><a class="alt" data-file href="#">그냥 설치 파일로 받을래요</a><button type="button" class="btn" data-close>확인</button></div>
   </dialog>` : ""}
 </section>
-${p.webApp ? `<section class="wrap block" id="phone"><h2>휴대폰에서 쓰기</h2>
+${p.webApp ? `<section class="wrap block" id="phone"><h2>휴대폰에서 쓰기</h2><div class="block-body">
   <p class="about">${esc(p.webApp.note)}</p>
   <div class="phone-box">
     <figure class="phone-qr"><img src="${esc(p.webApp.qr)}" alt="${esc(p.webApp.url)} QR 코드" width="148" height="148"><figcaption>카메라로 찍으면 열려요</figcaption></figure>
     <div class="two">${[["ios", "iPhone · iPad (Safari)"], ["android", "Android (Chrome)"]].filter(([k]) => p.webApp[k]).map(([k, t]) => `<div><h3>${t}</h3>${p.webApp.video?.[k] ? `<video class="guide-video phone-video" src="${esc(p.webApp.video[k])}?v=${ctx.assetV || 1}" controls muted playsinline preload="metadata" aria-label="${t} 설치 영상"></video>` : ""}<ol>${p.webApp[k].map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>`).join("")}</div>
   </div>
   <p class="actions"><a class="btn soft" href="${esc(p.webApp.url)}">웹앱 열기</a> <span class="meta">${esc(p.webApp.url.replace(/^https?:\/\//, ""))}</span></p>
-</section>` : ""}
-${p.preview || p.screenshots.length ? `<section class="wrap block"><h2 id="screenshots">앱 화면</h2>
+</div></section>` : ""}
+${p.preview || p.screenshots.length ? `<section class="wrap gallery"><div class="gallery-head"><h2 id="screenshots">앱 화면</h2><div class="arrows" data-arrows hidden><button type="button" data-dir="-1" aria-label="이전 화면">${icon("prev")}</button><button type="button" data-dir="1" aria-label="다음 화면">${icon("next")}</button></div></div>
   <div class="shots" tabindex="0" role="group" aria-labelledby="screenshots">
     ${p.preview ? `<figure>
       <video controls playsinline preload="none" poster="${esc(p.preview.poster)}" aria-label="${esc(p.name)} 소개 영상" width="1280" height="720">
@@ -230,29 +246,29 @@ ${p.preview || p.screenshots.length ? `<section class="wrap block"><h2 id="scree
     ${p.screenshots.map(s => `<figure><img src="${esc(s.src)}" alt="${esc(s.alt)}" width="${s.width}" height="${s.height}" loading="lazy">${s.title ? `<figcaption>${esc(s.title)}</figcaption>` : ""}</figure>`).join("")}
   </div>
 </section>` : ""}
-<section class="wrap block"><h2>앱 정보</h2>
+<section class="wrap block"><h2>앱 정보</h2><div class="block-body">
   <p class="about">${esc(p.description)}</p>
   ${p.features.length ? `<ul class="feats">${p.features.map(f => `<li><strong>${esc(f.title)}</strong><p>${esc(f.text)}</p></li>`).join("")}</ul>` : ""}
-</section>
-${r && r.notes.length ? `<section class="wrap block"><h2>새로운 기능 <span class="meta">v${esc(r.version)} · ${esc(r.date)}</span></h2><ul class="notes">${r.notes.map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>` : ""}
-<section class="wrap block"><h2>더 알아보기</h2>
+</div></section>
+${r && r.notes.length ? `<section class="wrap block"><h2>새로운 기능 <span class="meta">v${esc(r.version)} · ${esc(r.date)}</span></h2><div class="block-body"><ul class="notes">${r.notes.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div></section>` : ""}
+<section class="wrap block"><h2>더 알아보기</h2><div class="block-body">
   <a class="row-link" href="/products/${p.slug}/guide"><span><strong>사용 설명서${p.slug === "timer" ? " · 단축키" : ""}</strong><small>처음 쓰는 법을 한눈에</small></span><span class="chev"></span></a>
   ${p.install ? `<details class="row-link" id="howto"><summary><span><strong>설치 방법</strong><small>${p.installVideo ? "영상과 함께 차례대로 · " : ""}처음 열 때 경고가 뜨면</small></span><span class="chev"></span></summary>
     <div class="two">${Object.entries(p.install).map(([os, steps]) => `<div><h3>${OS[os]}</h3>${p.installVideo?.[os] ? `<video class="guide-video" src="${esc(p.installVideo[os])}?v=${ctx.assetV || 1}" ${p.installPoster?.[os] ? `poster="${esc(p.installPoster[os])}?v=${ctx.assetV || 1}" ` : ""}width="1280" height="960" controls muted playsinline preload="metadata" aria-label="${OS[os]} 설치 영상"></video>` : ""}<ol>${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>`).join("")}</div></details>` : ""}
   <details class="row-link"><summary><span><strong>이전 버전</strong><small>${p.releases.length}개 버전</small></span><span class="chev"></span></summary>
     <table class="tbl"><tbody>${p.releases.map(v => `<tr><td>v${esc(v.version)}<br><span class="meta">${esc(v.date)}</span></td><td>${v.files.map(f => `<a href="${dl(p, v, f)}">${OS[f.os]} · ${esc(f.name)}</a> <span class="meta">${fmtSize(f.size)}</span>`).join("<br>")}</td></tr>`).join("")}</tbody></table></details>
   <a class="row-link" href="/support?product=${p.slug}"><span><strong>오류 문의</strong><small>문제가 있으면 알려 주세요</small></span><span class="chev"></span></a>
-</section>
+</div></section>
 ${reviewsBlock(ctx, p, rv)}
-<section class="wrap block"><h2>지원 환경</h2><dl class="info">
+<section class="wrap block"><h2>지원 환경</h2><div class="block-body"><dl class="info">
   ${Object.entries(p.platforms).map(([os, i]) => `<div><dt>${OS[os]}</dt><dd>${esc(i.minOs)}<br><span class="meta">${esc(i.arch)}</span></dd></div>`).join("")}
   <div><dt>확인한 환경</dt><dd>${Object.values(p.verified || {}).map(esc).join("<br>")}</dd></div>
   ${r ? `<div><dt>버전 기록</dt><dd><a href="${esc(r.url)}" rel="noopener">GitHub에서 보기</a></dd></div>` : ""}
-</dl></section>`;
+</dl></div></section>`;
   return layout(ctx, {
     title: `${p.name} 다운로드 (${platformNames}) — ${ctx.site.name}`,
     description: `${p.summary} 무료 다운로드${r ? ` v${r.version}` : ""}. ${platformNames} 설치 파일과 설치 방법.`,
-    path: `/products/${p.slug}`, body, jsonLd: softwareLd,
+    path: `/products/${p.slug}`, body, jsonLd: softwareLd, app: p.slug,
   });
 }
 
@@ -270,19 +286,19 @@ export function guide(ctx, p) {
   <img class="appicon" src="${esc(p.icon)}" alt="" width="64" height="64">
   <div class="app-title"><a class="dev" href="/products/${p.slug}">${esc(p.name)}</a><h1>사용 설명서</h1></div>
 </section>
-<section class="wrap block"><h2>이렇게 써요</h2>
+<section class="wrap block"><h2>이렇게 써요</h2><div class="block-body">
 ${g.intro ? `<p class="about">${esc(g.intro)}</p>` : ""}
-<ol class="steps">${g.steps.map(([t, x], i) => `<li><span class="num" aria-hidden="true">${i + 1}</span><div><h3>${esc(t)}</h3><p>${esc(x)}</p></div></li>`).join("")}</ol></section>
-${p.slug === "timer" ? `<section class="wrap block"><h2 id="shortcuts">단축키</h2>
+<ol class="steps">${g.steps.map(([t, x], i) => `<li><span class="num" aria-hidden="true">${i + 1}</span><div><h3>${esc(t)}</h3><p>${esc(x)}</p></div></li>`).join("")}</ol></div></section>
+${p.slug === "timer" ? `<section class="wrap block"><h2 id="shortcuts">단축키</h2><div class="block-body">
 <div class="tabs" data-tabs role="group" aria-label="운영체제"><button type="button" data-tab="macos" aria-pressed="true">macOS</button><button type="button" data-tab="windows" aria-pressed="false">Windows</button></div>
 <div class="scroll" data-panel="macos">${shortcutTable("macos")}</div>
-<div class="scroll" data-panel="windows">${shortcutTable("windows")}</div></section>` : ""}
-<section class="wrap block"><h2>자주 묻는 질문</h2>${g.faq.map(([q, a]) => `<details class="row-link"><summary><span><strong>${esc(q)}</strong></span><span class="chev"></span></summary><p>${esc(a)}</p></details>`).join("")}</section>
+<div class="scroll" data-panel="windows">${shortcutTable("windows")}</div></div></section>` : ""}
+<section class="wrap block"><h2>자주 묻는 질문</h2><div class="block-body">${g.faq.map(([q, a]) => `<details class="row-link"><summary><span><strong>${esc(q)}</strong></span><span class="chev"></span></summary><p>${esc(a)}</p></details>`).join("")}</div></section>
 <section class="wrap actions"><a class="btn" href="/products/${p.slug}">다운로드</a><a class="btn ghost" href="/support?product=${p.slug}">오류 문의</a></section>`;
   return layout(ctx, {
     title: `${p.name} 사용 설명서${p.slug === "timer" ? "·단축키" : ""} — ${ctx.site.name}`,
     description: `${g.intro || `${p.name} 사용 방법과 자주 묻는 질문.`}`,
-    path: `/products/${p.slug}/guide`, body,
+    path: `/products/${p.slug}/guide`, body, app: p.slug,
     jsonLd: { "@context": "https://schema.org", "@type": "HowTo", name: `${p.name} 사용법`, step: g.steps.map(([t, x]) => ({ "@type": "HowToStep", name: t, text: x })) },
   });
 }
@@ -301,12 +317,12 @@ function reviewsBlock(ctx, p, rv) {
     <textarea name="body" aria-label="리뷰 내용" maxlength="1000" rows="3" placeholder="어땠는지 짧게 남겨 주세요 (선택)">${esc(mine?.body || "")}</textarea>
     <div class="actions"><button class="btn" type="submit">${mine ? "고치기" : "올리기"}</button>${mine ? `<button class="btn ghost" type="submit" formaction="/products/${p.slug}/reviews/delete">지우기</button>` : ""}</div>
   </form>` : `<a class="btn ghost" href="/login?next=${encodeURIComponent(`/products/${p.slug}#reviews`)}">로그인하고 리뷰 쓰기</a>`;
-  return `<section class="wrap block" id="reviews"><h2>평점 및 리뷰</h2>
+  return `<section class="wrap block" id="reviews"><h2>평점 및 리뷰</h2><div class="block-body">
   ${s.count ? `<div class="rating-sum"><div class="big"><strong>${s.avg}</strong><span class="stars" role="img" aria-label="5점 중 ${s.avg || 0}점">${stars(Math.round(s.avg || 0))}</span><span class="meta">리뷰 ${n(s.count)}개</span></div><div class="bars" aria-hidden="true">${bars}</div></div>` : ""}
   ${form}
   <ul class="reviews">${list.map(x => `<li><div class="rv-head"><span class="avatar" aria-hidden="true">${esc(maskName(x.name)[0])}</span><strong>${esc(maskName(x.name))}</strong></div>
     <div><span class="stars small" role="img" aria-label="${x.rating}점">${stars(x.rating)}</span> <span class="meta">${day(x.updated_at)}${x.app_version ? ` · v${esc(x.app_version)}` : ""}</span></div>${x.body ? `<p>${esc(x.body)}</p>` : ""}</li>`).join("") || `<li class="meta">아직 리뷰가 없어요. 첫 리뷰를 남겨 주세요.</li>`}</ul>
-</section>`;
+</div></section>`;
 }
 
 export function login(ctx, { next, devLogin, ready }) {

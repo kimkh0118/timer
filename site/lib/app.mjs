@@ -2,7 +2,7 @@
 import * as R from "./render.mjs";
 import { newId, parseCookies, cookie, safeNext, googleAuthUrl, exchangeCode } from "./auth.mjs";
 
-const TYPES = { ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".mp4": "video/mp4", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".webp": "image/webp", ".sh": "text/plain; charset=utf-8", ".ps1": "text/plain; charset=utf-8" };
+const TYPES = { ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".mp4": "video/mp4", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".sh": "text/plain; charset=utf-8", ".ps1": "text/plain; charset=utf-8" };
 const BOT = /bot|crawl|spider|slurp|facebookexternalhit|preview|embedly|whatsapp|telegram|discord|curl|wget|python-requests|httpclient|headless/i;
 
 // 진짜 사람이 누른 다운로드만 세요(미리 불러오기·로봇 제외). req.headers는 Headers여도, 보통 객체여도 돼요.
@@ -42,7 +42,7 @@ export function createApp(opts) {
   const send = (res, code, body, type = "text/html; charset=utf-8", extra = {}) => {
     const h = new Headers({ "Content-Type": type, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin",
       // 혹시 HTML에 스크립트가 끼어들어도 우리 사이트의 app.js 말고는 실행되지 않게 막아요.
-      "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com",
+      "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com",
       "X-Frame-Options": "DENY" });
     for (const [k, v] of Object.entries(extra)) for (const one of [].concat(v)) h.append(k, one);
     return new Response(code === 204 || code === 304 || body === "" ? (code >= 300 && code < 400 ? null : body) : body, { status: code, headers: h });

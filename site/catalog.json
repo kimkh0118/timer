@@ -8,6 +8,7 @@
   "products": [
     {
       "slug": "timer",
+      "showcase": "timer",
       "quickInstall": true,
       "installVideo": {
         "macos": "/static/guide-mac.mp4",
@@ -427,6 +428,7 @@
     },
     {
       "slug": "moa",
+      "showcase": "shot",
       "name": "MOA",
       "nameEn": "MOA",
       "installVideo": {

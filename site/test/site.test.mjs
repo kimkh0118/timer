@@ -354,7 +354,7 @@ test("첨부한 앱 설치 파일과 사진이 등록 후 제공돼요", async t
   const image = await site.go(html.match(/src="(\/project-images\/\d+)"/)[1]);
   assert.equal(image.headers.get("content-type"), "image/png");
   assert.deepEqual(Buffer.from(await image.arrayBuffer()), png);
-  assert.equal((html.match(/data-banner-page=/g) || []).length, 2);
+  assert.match(html, /class="show show-timer"[\s\S]*data-demo/, "타이머 카드에서 바로 써 볼 수 있어요");
 });
 
 test("다운로드 줄: 맥은 명령 복사, 윈도우는 바로 받기, 설치 방법은 바로 옆", async t => {

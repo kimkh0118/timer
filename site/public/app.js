@@ -87,37 +87,66 @@ function sanitize(root) {
     tabs.addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) show(b.dataset.tab); });
     show(os === "windows" ? "windows" : "macos");
   });
-  // 배너는 포커스나 포인터가 안에 있을 때 정지해요.
-  var banner = document.querySelector("[data-banner]");
-  if (banner && banner.querySelectorAll("[data-slide]").length > 1) {
-    var slides = Array.from(banner.querySelectorAll("[data-slide]"));
-    var controls = banner.querySelector(".banner-controls");
-    var pause = controls.querySelector('[data-banner-action="pause"]');
-    var dots = Array.from(controls.querySelectorAll("[data-banner-page]"));
-    var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    var index = 0, paused = motion.matches;
-    var show = function (next, animate) {
-      slides[index].hidden = true;
-      dots[index].removeAttribute("aria-current");
-      index = next;
-      dots[index].setAttribute("aria-current", "true");
-      var slide = slides[index];
-      slide.hidden = false;
-      if (animate && !motion.matches) slide.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
-    };
-    var syncPause = function () { pause.toggleAttribute("data-paused", paused); pause.setAttribute("aria-label", paused ? "배너 넘기기" : "배너 멈추기"); };
-    controls.hidden = false;
-    syncPause();
-    new Image().src = "/static/products/timer/main.png";   // 다음 배너 그림을 미리 받아서 넘어갈 때 비어 보이지 않게
-    controls.addEventListener("click", function (event) {
-      var action = event.target.dataset.bannerAction;
-      if (action === "pause") { paused = !paused; syncPause(); }
-      if (event.target.hasAttribute("data-banner-page")) show(Number(event.target.dataset.bannerPage), event.detail > 0);
+  // 써 보는 타이머: 받기 전에 눌러 볼 수 있어요. 앱과 같은 순서로 움직여요(시작 → 일시정지 → 계속).
+  function initDemo(root) {
+    root.querySelectorAll("[data-demo]").forEach(function (box) {
+      var time = box.querySelector(".demo-time"), bar = box.querySelector(".demo-bar"), go = box.querySelector("[data-demo-go]");
+      var total = 300, left = 300, end = 0, tick = null;
+      var draw = function () {
+        var s = Math.ceil(left), m = Math.floor(s / 60);
+        time.textContent = String(m).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+        bar.value = total ? left / total : 0;
+        box.classList.toggle("running", !!tick);
+        box.classList.toggle("done", left === 0);
+        go.textContent = tick ? "일시정지" : left === 0 ? "다시" : left < total ? "계속" : "시작";
+      };
+      var stop = function () { clearInterval(tick); tick = null; };
+      var step = function () {
+        if (!box.isConnected) return stop();
+        left = Math.max(0, (end - Date.now()) / 1000);
+        if (!left) stop();
+        draw();
+      };
+      var reset = function () { stop(); left = total; draw(); };
+      go.addEventListener("click", function () {
+        if (tick) { step(); stop(); return draw(); }
+        if (!left) return reset();
+        end = Date.now() + left * 1000; tick = setInterval(step, 100); draw();
+      });
+      box.querySelector("[data-demo-reset]").addEventListener("click", reset);
+      box.querySelectorAll("[data-demo-step]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var d = Number(b.dataset.demoStep);
+          if (tick) step();
+          var next = Math.min(5940, Math.max(60, Math.ceil(left) + d));
+          if (tick) end = Date.now() + next * 1000;
+          total = tick || left < total ? Math.max(total, next) : next;
+          left = next; draw();
+        });
+      });
+      box.querySelectorAll("button").forEach(function (b) { b.disabled = false; });
     });
-    motion.addEventListener("change", function () { if (motion.matches) { paused = true; syncPause(); } });
-    window.setInterval(function () {
-      if (!paused && !document.hidden && !banner.matches(":hover, :focus-within")) show((index + 1) % slides.length, true);
-    }, 6000);
+  }
+  initDemo(document);
+
+  // 앱 화면 넘기기: 넘길 것이 있을 때만 화살표를 보여 줘요.
+  var arrows = document.querySelector("[data-arrows]"), shots = document.querySelector(".shots");
+  if (arrows && shots) {
+    var buttons = arrows.querySelectorAll("button");
+    var syncArrows = function () {
+      var max = shots.scrollWidth - shots.clientWidth;
+      arrows.hidden = max < 8;
+      buttons[0].disabled = shots.scrollLeft < 8;
+      buttons[1].disabled = shots.scrollLeft > max - 8;
+    };
+    arrows.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      shots.scrollBy({ left: Number(b.dataset.dir) * shots.clientWidth * 0.8, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    });
+    shots.addEventListener("scroll", syncArrows, { passive: true });
+    window.addEventListener("resize", syncArrows);
+    window.addEventListener("load", syncArrows);
+    syncArrows();
   }
   var projectForm = document.querySelector("[data-project-form]");
   if (projectForm) {
@@ -171,6 +200,7 @@ function sanitize(root) {
         sanitize(nextCards);   // 페이지에 넣기 전에 위험한 태그·속성을 걸러요 (DOM XSS 막기)
         if (request.signal.aborted) return;
         projects.querySelector("#cards").replaceWith(nextCards);
+        initDemo(nextCards);
         var current = new URL(url, location.href).searchParams.get("view") === "web";
         nav.querySelectorAll("a").forEach(function (link, index) {
           if (index === Number(current)) link.setAttribute("aria-current", "page");
