@@ -370,3 +370,14 @@ test("다운로드 줄: 맥은 명령 복사, 윈도우는 바로 받기, 설치
   // 화면에 인라인 스크립트나 on* 속성이 없어요(CSP).
   assert.doesNotMatch(html, /<script(?![^>]*(src=|application\/ld\+json))|\son[a-z]+="/);
 });
+
+test("설치 영상과 표지 그림이 페이지에 있고 실제로 열려요", async t => {
+  const s = await boot(); t.after(s.close);
+  for (const p of catalog.products) {
+    const html = await (await s.go(`/products/${p.slug}`)).text();
+    for (const f of [...Object.values(p.installVideo || {}), ...Object.values(p.installPoster || {})]) {
+      assert.ok(html.includes(f), f);
+      assert.equal((await s.go(f)).status, 200, f);
+    }
+  }
+});

@@ -13,6 +13,10 @@
         "macos": "/static/guide-mac.mp4",
         "windows": "/static/guide-windows.mp4"
       },
+      "installPoster": {
+        "macos": "/static/guide-mac.jpg",
+        "windows": "/static/guide-windows.jpg"
+      },
       "name": "타이머",
       "nameEn": "Timer",
       "repo": "kimkh0118/timer",
@@ -427,6 +431,9 @@
       "nameEn": "MOA",
       "installVideo": {
         "macos": "/static/guide-moa-mac.mp4"
+      },
+      "installPoster": {
+        "macos": "/static/guide-moa-mac.jpg"
       },
       "repo": "kimkh0118/moa-app",
       "icon": "/static/products/moa/icon.png",

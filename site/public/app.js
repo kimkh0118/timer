@@ -123,14 +123,14 @@ function sanitize(root) {
   if (projectForm) {
     var photo = projectForm.elements.photo;
     var preview = projectForm.querySelector(".project-photo-preview");
-    var previewUrl;
     photo.addEventListener("change", function () {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      preview.hidden = !photo.files.length;
-      if (!preview.hidden) {
-        previewUrl = URL.createObjectURL(photo.files[0]);
-        preview.src = previewUrl;
-      } else preview.removeAttribute("src");
+      preview.hidden = true;
+      preview.removeAttribute("src");
+      var file = photo.files[0];
+      if (!file || !/^image\/(png|jpeg)$/.test(file.type)) return;
+      var reader = new FileReader();   // CSP가 blob: 주소를 막아서 data: 주소로 보여 줘요
+      reader.onload = function () { if (photo.files[0] === file) { preview.src = reader.result; preview.hidden = false; } };
+      reader.readAsDataURL(file);
     });
     projectForm.addEventListener("submit", function () {
       var submit = projectForm.querySelector('button[type="submit"]');
