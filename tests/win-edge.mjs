@@ -153,8 +153,7 @@ await stage("다시 켜기", async () => {
   const b = await box(), bg = await ev("S.bg"), was = await ev("[S.onTop, JSON.stringify(localStorage)]"); await click(".winbtns .wclose"); await sleep(2000);
   await check("다시 켜기", "✕로 완전히 꺼짐", async () => { const c = ps("@(Get-Process Timer -ErrorAction SilentlyContinue).Count"); return { ok: c === "0", info: `남은 프로세스 ${c}개` }; });
   await killAll(); await launch();
-  await check("다시 켜기", "색 · 시간 · 고정 · 위치가 그대로", async () => { const c = await box(), v = await ev("[S.bg, S.total, S.onTop]"); return { ok: v[0] === bg && v[1] === 750 && v[2] === true && c.join() === b.join(), info: `끄기 전 고정=${was[0]} → 켠 뒤 ${JSON.stringify(v)}, 위치 ${b} → ${c}` }; });
-  await click("#pin");
+  await check("다시 켜기", "색 · 시간 · 위치가 그대로(고정은 풀린 채로 시작)", async () => { const c = await box(), v = await ev("[S.bg, S.total, S.onTop]"); return { ok: v[0] === bg && v[1] === 750 && v[2] === false && c.join() === b.join(), info: `끄기 전 고정=${was[0]} → 켠 뒤 ${JSON.stringify(v)}, 위치 ${b} → ${c}` }; });
   await check("다시 켜기", "화면 밖으로 밀어 두고 꺼도 다시 보임", async () => { const p = await empty(), q = await box(); input("drag", p[0], p[1], 1022, 720); await sleep(500); const o = await box(); input("combo", VK.f4, "alt"); await sleep(2000); const c = ps("@(Get-Process Timer -ErrorAction SilentlyContinue).Count"); await killAll(); await launch(); const r = await box(); return { ok: r[0] + 80 < 1024 && r[1] + 80 < 720, info: `${q} → ${o} → 다시 켜면 ${r} (Alt+F4 뒤 ${c}개)` }; });
   await check("다시 켜기", "설정 파일이 깨져도 켜짐", async () => { await killAll(); for (const d of ["timer", "Timer", "타이머"]) { const f = path.join(process.env.APPDATA, d); if (existsSync(f)) writeFileSync(path.join(f, "window.json"), "{깨진 파일"); } await launch(); await click("#play"); const l = await label(); await click("#reset"); return { ok: l === "일시정지", info: l }; });
   await killAll();
@@ -162,7 +161,8 @@ await stage("다시 켜기", async () => {
 
 await stage("환경", async () => {
   await launch("--force-device-scale-factor=1.5");
-  await check("환경", "화면 배율 150%: 클릭과 끌기", async () => { await click("#play"); const l = await label(); await click("#reset"); const b = await box(), p = await empty(); input("drag", p[0], p[1], p[0] - 90, p[1] + 60); await sleep(500); const c = await box(); return { ok: l === "일시정지" && Math.abs(c[0] - b[0] + 60) < 12 && Math.abs(c[1] - b[1] - 40) < 12 && b[2] === c[2] && b[3] === c[3], info: `${l}, ${b} → ${c}` }; });
+  await check("환경", "화면 배율 150%: 클릭과 끌기", async () => { await click("#play"); const l = await label(); await click("#reset"); const b = await box(), p = await empty(); input("drag", p[0], p[1], p[0] - 90, p[1] + 60); await sleep(500); const c = await box(); return { ok: l === "일시정지" && Math.abs(c[0] - b[0] + 60) < 12 && Math.abs(c[1] - b[1] - 40) < 12 && Math.abs(b[2] - c[2]) <= 1 && Math.abs(b[3] - c[3]) <= 1, info: `${l}, ${b} → ${c}` }; });
+  await check("환경", "화면 배율 150%: 여섯 번 끌어도 창이 안 커짐", async () => { const b = await box(), sizes = []; for (let i = 0; i < 6; i++) { const p = await empty(), d = i % 2 ? -60 : 60; input("drag", p[0], p[1], p[0] + d, p[1] + d); await sleep(400); const c = await box(); sizes.push(c[2] + "×" + c[3]); if (i === 5) return { ok: Math.abs(c[2] - b[2]) <= 1 && Math.abs(c[3] - b[3]) <= 1, info: `${b[2]}×${b[3]} → ${sizes.join(", ")}` }; } });
   await killAll(); await launch("--proxy-server=127.0.0.1:9");
   await check("환경", "인터넷이 끊겨도 동작", async () => { await click("#play"); const l = await label(); await click("#reset"); return { ok: l === "일시정지" && await ev(`document.querySelector("#update").hidden`), info: l }; });
   await check("환경", "글꼴이 앱 안에 들어 있음(인터넷 없이)", async () => ev(`document.fonts.ready.then(() => [...document.fonts].some(f => f.family.includes("Pretendard") && f.status === "loaded"))`));

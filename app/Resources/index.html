@@ -1248,8 +1248,8 @@ $("#update").onclick = () => {
   if (updating || running()) return;
   updating = true; showUpdate("업데이트 받는 중…"); send("update");
 };
-// 앱 쪽에서 실패했거나 브라우저로 넘겼을 때 불러요.
-window.__updateState = t => { updating = false; showUpdate(t); if (t) setTimeout(() => { if (!updating) showUpdate(); }, 6000); };
+// 앱 쪽에서 부르는 진행 안내. busy면 아직 받는 중이라 버튼을 다시 누를 수 없어요. 아니면(실패·브라우저로 넘김) 잠시 뒤 버튼으로 돌아와요.
+window.__updateState = (t, busy) => { updating = !!busy; showUpdate(t); if (t && !busy) setTimeout(() => { if (!updating) showUpdate(); }, 6000); };
 if (window.__VERSION__) { checkUpdate(); setInterval(checkUpdate, 6 * 3600 * 1000); }
 
 // 어디서나 듣는 단축키(맥 ⌃⌥, 윈도우 Ctrl+Alt). 앱 쪽에서 번호로 불러요.
