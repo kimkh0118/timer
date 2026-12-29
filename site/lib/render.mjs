@@ -375,7 +375,7 @@ ${!ctx.user ? `<div class="box"><p>문의는 로그인한 뒤에 보낼 수 있�
   <div class="row"><label for="f-osv">운영체제 버전 <span class="opt">(선택)</span></label><input id="f-osv" name="osVersion" maxlength="40" placeholder="예: macOS 15, Windows 11"></div>
   <div class="row"><label for="f-title">무슨 문제인가요?</label><input id="f-title" name="title" required maxlength="120" placeholder="한 줄로 적어 주세요"></div>
   <div class="row"><label for="f-desc">자세한 설명</label><textarea id="f-desc" name="description" required maxlength="4000" rows="5"></textarea></div>
-  <div class="row"><label for="f-steps">다시 생기게 하는 방법 <span class="opt">(선택)</span></label><textarea id="f-steps" name="steps" maxlength="4000" rows="4" placeholder="1. 앱을 켠다&#10;2. ..."></textarea></div>
+  <div class="row"><label for="f-steps">다시 생기게 하는 방법 <span class="opt">(선택)</span></label><textarea id="f-steps" name="steps" maxlength="4000" rows="4" placeholder="1. 앱을 켠다&#10;2. …"></textarea></div>
   <div class="hp" aria-hidden="true"><label for="f-web">비워 두세요</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
   <p class="meta">답변은 '내 문의'에서 볼 수 있어요. 보낸 내용과 로그인한 계정(이름·이메일)만 문제 해결에 써요.</p>
   <button class="btn" type="submit">보내기</button>
