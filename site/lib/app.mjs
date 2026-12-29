@@ -76,9 +76,9 @@ export function createApp(opts) {
     if (!["macos", "windows"].includes(v.os)) return { error: "운영체제를 골라 주세요.", field: "os" };
     if (v.title.length < 2 || v.title.length > 120) return { error: "무슨 문제인지 2~120자로 적어 주세요.", field: "title" };
     if (v.description.length < 5 || v.description.length > 4000) return { error: "자세한 설명을 5~4000자로 적어 주세요.", field: "description" };
-    if (v.steps.length > 4000) return { error: "재현 방법은 4000자까지 적을 수 있어요.", field: "steps" };
+    if (v.steps.length > 4000) return { error: "다시 생기게 하는 방법은 4000자까지 적을 수 있어요.", field: "steps" };
     if (v.contact && (v.contact.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.contact))) return { error: "연락처는 이메일 형식으로 적어 주세요. (비워 둬도 돼요)", field: "contact" };
-    if (v.version && !/^[0-9A-Za-z.\- ]+$/.test(v.version)) return { error: "앱 버전은 1.8.1처럼 적어 주세요.", field: "version" };
+    if (v.version && !/^[0-9A-Za-z.\- ]+$/.test(v.version)) return { error: "앱 버전은 2.0.9처럼 적어 주세요.", field: "version" };
     return { value: v };
   }
 
@@ -203,7 +203,7 @@ export function createApp(opts) {
             const png = bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((n,i) => n === bytes[i]);
             const jpeg = bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
             if (bytes.length > 1900 * 1024 || !(png || jpeg)) {
-              return page(res, R.projectForm(c, f, "사진은 2MB 이하의 PNG 또는 JPEG 파일을 선택해 주세요."), 422);
+              return page(res, R.projectForm(c, f, "사진은 1.8MB 이하의 PNG 또는 JPG 파일을 선택해 주세요."), 422);
             }
             imageType = png ? "image/png" : "image/jpeg";
             imageData = bytes;

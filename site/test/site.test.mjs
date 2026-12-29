@@ -356,3 +356,17 @@ test("첨부한 앱 설치 파일과 사진이 등록 후 제공돼요", async t
   assert.deepEqual(Buffer.from(await image.arrayBuffer()), png);
   assert.equal((html.match(/data-banner-page=/g) || []).length, 2);
 });
+
+test("다운로드 줄: 맥은 명령 복사, 윈도우는 바로 받기, 설치 방법은 바로 옆", async t => {
+  const s = await boot(); t.after(s.close);
+  const html = await (await s.go("/products/timer")).text();
+  const row = html.slice(html.indexOf('data-dl>'), html.indexOf("<dialog"));
+  assert.match(row, /href="\/download\/timer\/latest\/mac-zip" data-quick="curl -fsSL [^"]+\/install\.sh \| bash"/);
+  assert.match(row, /href="\/download\/timer\/latest\/win-setup">Windows용 다운로드/);
+  assert.match(row, /href="#howto" data-howto>설치 방법/);
+  // 컴퓨터 전용 앱만 '주소 보내기' 안내가 있어요(웹앱이 있으면 휴대폰에서 바로 열어요).
+  assert.match(html, /data-phone-note/);
+  assert.doesNotMatch(await (await s.go("/products/moa")).text(), /data-phone-note/);
+  // 화면에 인라인 스크립트나 on* 속성이 없어요(CSP).
+  assert.doesNotMatch(html, /<script(?![^>]*(src=|application\/ld\+json))|\son[a-z]+="/);
+});

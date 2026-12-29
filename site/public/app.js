@@ -16,6 +16,23 @@ function sanitize(root) {
 
 // 사이트 보조 스크립트: 없어도 모든 내용·링크·양식은 동작해요(점진적 향상).
 (function () {
+  // 글자를 복사하고, 됐는지 알려 줘요.
+  function copy(text, done) {
+    var old = function () {
+      var t = document.createElement("textarea"), ok = false;
+      t.value = text; (document.querySelector("dialog[open]") || document.body).appendChild(t); t.select();
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      t.remove(); done(ok);
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { done(true); }, old); else old();
+  }
+  // 버튼 글자를 잠깐 바꿨다가 되돌려요.
+  function flash(b, text) {
+    var label = b.dataset.label || (b.dataset.label = b.textContent);
+    b.textContent = text; clearTimeout(b.flashTimer);
+    b.flashTimer = setTimeout(function () { b.textContent = label; }, 1800);
+  }
+
   // 1) 방문자 운영체제를 찾아 그 버튼을 강조(다른 운영체제도 그대로 고를 수 있어요)
   var ua = navigator.userAgent || "", plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
   var phone = /iPhone|iPad|iPod|Android/i.test(ua) || (/Mac/i.test(plat) && navigator.maxTouchPoints > 1);
@@ -23,11 +40,18 @@ function sanitize(root) {
   document.querySelectorAll("[data-dl]").forEach(function (box) {
     if (!os) return;
     var mine = box.querySelector('[data-os="' + os + '"]');
+    var note = document.querySelector("[data-phone-note]");
+    if (phone && note) note.hidden = false;   // 컴퓨터 전용 앱: 휴대폰에서는 주소를 컴퓨터로 보내게 도와요
     if (!mine) return;
     mine.classList.add("mine");
     box.insertBefore(mine, box.firstChild);
-    var tag = document.createElement("p"); tag.className = "mine-tag"; tag.textContent = os === "phone" ? "지금 쓰는 휴대폰에 맞는 방법" : "지금 쓰는 컴퓨터에 맞는 파일";
-    mine.insertBefore(tag, mine.firstChild);
+  });
+  document.querySelectorAll("[data-share]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var url = location.origin + location.pathname;
+      if (navigator.share) navigator.share({ title: document.title, url: url }).catch(function () {});
+      else copy(url, function (ok) { flash(b, ok ? "복사했어요" : "복사하지 못했어요"); });
+    });
   });
   // 다운로드 버튼: 설치 명령을 자동으로 복사하고 붙여 넣는 법을 보여 줘요(파일로 받기도 고를 수 있어요).
   var dlg = document.getElementById("quickDlg");
@@ -36,14 +60,12 @@ function sanitize(root) {
       a.addEventListener("click", function (e) {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;   // 새 탭 등은 그대로 파일로
         e.preventDefault();
-        var cmd = a.dataset.quick, win = a.dataset.quickApp === "PowerShell";
-        if (navigator.clipboard) navigator.clipboard.writeText(cmd).catch(function () {});
+        var cmd = a.dataset.quick, title = dlg.querySelector("h2");
         dlg.querySelector("code").textContent = cmd;
         dlg.querySelector("[data-copy]").dataset.copy = cmd;
-        dlg.querySelector("[data-mac]").hidden = win;
-        dlg.querySelector("[data-win]").hidden = !win;
         dlg.querySelector("[data-file]").href = a.href;
         dlg.showModal();
+        copy(cmd, function (ok) { title.textContent = ok ? "설치 명령을 복사했어요" : "아래 설치 명령을 복사해 주세요"; });
       });
     });
     dlg.querySelector("[data-close]").addEventListener("click", function () { dlg.close(); });
@@ -53,9 +75,7 @@ function sanitize(root) {
   // 한 줄 설치 명령 복사
   document.querySelectorAll("[data-copy]").forEach(function (b) {
     b.addEventListener("click", function () {
-      var done = function () { b.textContent = "복사됨 ✓"; setTimeout(function () { b.textContent = "복사"; }, 1800); };
-      if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done, function () {});
-      else { var t = document.createElement("textarea"); t.value = b.dataset.copy; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); done(); } catch (e) {} t.remove(); }
+      copy(b.dataset.copy, function (ok) { flash(b, ok ? "복사했어요" : "복사하지 못했어요"); });
     });
   });
   // 2) 단축키 표 탭
@@ -65,7 +85,7 @@ function sanitize(root) {
       document.querySelectorAll("[data-panel]").forEach(function (p) { p.hidden = p.dataset.panel !== name; });
     };
     tabs.addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) show(b.dataset.tab); });
-    show(os || "macos");
+    show(os === "windows" ? "windows" : "macos");
   });
   // 배너는 포커스나 포인터가 안에 있을 때 정지해요.
   var banner = document.querySelector("[data-banner]");
@@ -85,9 +105,10 @@ function sanitize(root) {
       slide.hidden = false;
       if (animate && !motion.matches) slide.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
     };
-    var syncPause = function () { pause.textContent = paused ? "▶" : "Ⅱ"; pause.setAttribute("aria-label", paused ? "재생" : "일시정지"); };
+    var syncPause = function () { pause.toggleAttribute("data-paused", paused); pause.setAttribute("aria-label", paused ? "배너 넘기기" : "배너 멈추기"); };
     controls.hidden = false;
     syncPause();
+    new Image().src = "/static/products/timer/main.png";   // 다음 배너 그림을 미리 받아서 넘어갈 때 비어 보이지 않게
     controls.addEventListener("click", function (event) {
       var action = event.target.dataset.bannerAction;
       if (action === "pause") { paused = !paused; syncPause(); }
@@ -180,7 +201,7 @@ function sanitize(root) {
   // 4) 오류 문의: 화면을 떠나지 않고 결과 표시
   var f = document.getElementById("inq");
   if (f) {
-    var osSel = f.querySelector("[name=os]"); if (os && !osSel.value) osSel.value = os;
+    var osSel = f.querySelector("[name=os]"); if (os && !phone && !osSel.value) osSel.value = os;
     var st = document.getElementById("inq-status");
     f.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -204,5 +225,7 @@ function sanitize(root) {
 document.addEventListener("click", function (e) {
   var a = e.target.closest && e.target.closest("[data-howto]"); if (!a) return;
   var d = document.getElementById("howto"); if (!d) return;
-  e.preventDefault(); d.open = true; d.scrollIntoView({ behavior: "smooth", block: "start" });
+  e.preventDefault(); d.open = true;
+  d.querySelector("summary").focus({ preventScroll: true });
+  d.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
 });
