@@ -137,6 +137,54 @@
       },
       "releases": [
         {
+          "version": "2.0.10",
+          "date": "2026-12-29",
+          "notes": [
+            "윈도우: 업데이트 버튼을 누르면 앱이 꺼지기만 하던 문제를 고쳤어요. 이제 새 버전을 설치하고 다시 켜져요",
+            "윈도우: 새 버전을 받는 동안 업데이트 버튼이 또 눌리지 않아요",
+            "윈도우: 화면 배율 125%·150%에서 창을 끌 때마다 조금씩 커지던 문제를 고쳤어요"
+          ],
+          "url": "https://github.com/kimkh0118/timer/releases/tag/v2.0.10",
+          "files": [
+            {
+              "id": "win-setup",
+              "os": "windows",
+              "name": "Timer-Setup.exe",
+              "kind": "설치 프로그램(EXE)",
+              "primary": true,
+              "size": 76645891,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.10/Timer-Setup.exe"
+            },
+            {
+              "id": "win-zip",
+              "os": "windows",
+              "name": "Timer-Windows-x64.zip",
+              "kind": "설치 없이 쓰는 ZIP (x64)",
+              "primary": false,
+              "size": 103418594,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.10/Timer-Windows-x64.zip"
+            },
+            {
+              "id": "mac-dmg",
+              "os": "macos",
+              "name": "Timer.dmg",
+              "kind": "디스크 이미지(DMG)",
+              "primary": false,
+              "size": 649728,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.10/Timer.dmg"
+            },
+            {
+              "id": "mac-zip",
+              "os": "macos",
+              "name": "Timer.zip",
+              "kind": "자동 설치 앱(ZIP)",
+              "primary": true,
+              "size": 552084,
+              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.10/Timer.zip"
+            }
+          ]
+        },
+        {
           "version": "2.0.9",
           "date": "2026-12-21",
           "notes": [],
@@ -312,54 +360,6 @@
               "primary": true,
               "size": 551633,
               "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.6/Timer.zip"
-            }
-          ]
-        },
-        {
-          "version": "2.0.5",
-          "date": "2026-12-08",
-          "notes": [
-            "설치가 훨씬 쉬워졌어요: 사이트에서 다운로드를 누르면 설치 명령이 복사되고, 터미널(윈도우는 PowerShell)에 붙여 넣고 Enter만 누르면 받기·설치·실행까지 끝나요. 보안 승인 창도 안 떠요",
-            "맥: 받은 타이머를 DMG·다운로드 폴더에서 바로 열어도 응용 프로그램 폴더로 알아서 옮기고, 예전 버전이 있으면 바꾼 뒤 다시 켜져요",
-            "맥 설치 창(DMG)에 '타이머를 Applications로 끌어다 놓으세요' 안내 그림"
-          ],
-          "url": "https://github.com/kimkh0118/timer/releases/tag/v2.0.5",
-          "files": [
-            {
-              "id": "win-setup",
-              "os": "windows",
-              "name": "Timer-Setup.exe",
-              "kind": "설치 프로그램(EXE)",
-              "primary": true,
-              "size": 74595244,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.5/Timer-Setup.exe"
-            },
-            {
-              "id": "win-zip",
-              "os": "windows",
-              "name": "Timer-Windows-x64.zip",
-              "kind": "설치 없이 쓰는 ZIP (x64)",
-              "primary": false,
-              "size": 101368530,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.5/Timer-Windows-x64.zip"
-            },
-            {
-              "id": "mac-dmg",
-              "os": "macos",
-              "name": "Timer.dmg",
-              "kind": "디스크 이미지(DMG)",
-              "primary": false,
-              "size": 651264,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.5/Timer.dmg"
-            },
-            {
-              "id": "mac-zip",
-              "os": "macos",
-              "name": "Timer.zip",
-              "kind": "자동 설치 앱(ZIP)",
-              "primary": true,
-              "size": 551629,
-              "url": "https://github.com/kimkh0118/timer/releases/download/v2.0.5/Timer.zip"
             }
           ]
         }
